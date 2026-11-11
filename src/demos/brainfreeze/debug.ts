@@ -164,8 +164,8 @@ export class Stopwatch {
  * Track samples over the requested time window and provide statistics on those samples. Excess
  * samples over the maximum will be dropped and reported.
  *
- *  The time window is the half open interval `(latestTime - windowSeconds, latestTime]` where
- * `latestTime` is the last time that `push(...)` was called.
+ *  The time window is the half open interval `(latestTimeMs - windowMs, latestTimeMs]` where
+ * `latestTime` is the last time that `push(...)` was called in milliseconds.
  *
  * Time is advanced when a new sample is pushed. Accessor like sampleCount, average etc use the time
  * when push was last called as the end of the time window. Note that time is advanced even if a
@@ -174,15 +174,15 @@ export class Stopwatch {
  * Note: Both `min` and `max` methods are O(N) rather than O(1) for simplicity right now.
  */
 export class TimeSampleAccumulator {
-    /** The number of seconds that a sample will live before it is removed. */
-    private _requestedWindowSeconds: number;
+    /** The number of milliseconds that a sample will live before it is removed. */
+    private _requestedWindowMs: number;
 
     /**
      * Storage space for sample values _and_ the time a sample was appended. These samples and times
      * are stored interleaved for performance.
      *
      *    value[i] = 2i
-     *    time[i]   = 2i + 1
+     *    timeMs[i]   = 2i + 1
      */
     private _samples: Float64Array;
 
@@ -190,16 +190,19 @@ export class TimeSampleAccumulator {
     private _sampleCount: number;
     private _writeIndex: number;
     private _readIndex: number;
-    private _latestObservedTime: number | null;
-    private _latestRetainedTime: number | null;
-    private _latestDropTime: number | null;
+    private _latestObservedTimeMs: number | null;
+    private _latestRetainedTimeMs: number | null;
+    private _latestDropTimeMs: number | null;
     private _totalDropCount: number;
     private _runningSum: number;
 
-    /** Create a new sample accumulator with the given non-zero time window and expected sample rate. */
-    constructor(windowSeconds: number, maxExpectedSamplesPerSecond: number) {
-        if (!Number.isFinite(windowSeconds) || windowSeconds <= 0) {
-            throw new Error("windowSeconds must be a positive finite value larger than zero");
+    /**
+     * Create a new sample accumulator with the given non-zero time window (in milliseconds!) and
+     * the expected sample rate per second.
+     */
+    constructor(windowDurationMs: number, maxExpectedSamplesPerSecond: number) {
+        if (!Number.isFinite(windowDurationMs) || windowDurationMs <= 0) {
+            throw new Error("windowDurationMs must be a positive finite value larger than zero");
         }
 
         if (!Number.isInteger(maxExpectedSamplesPerSecond) || maxExpectedSamplesPerSecond <= 0) {
@@ -208,17 +211,17 @@ export class TimeSampleAccumulator {
             );
         }
 
-        this._sampleCapacity = Math.ceil(windowSeconds * maxExpectedSamplesPerSecond);
+        this._sampleCapacity = Math.ceil((windowDurationMs / 1000) * maxExpectedSamplesPerSecond);
         this._samples = new Float64Array(this._sampleCapacity * 2);
 
-        this._requestedWindowSeconds = windowSeconds;
+        this._requestedWindowMs = windowDurationMs;
 
         this._sampleCount = 0;
         this._writeIndex = 0;
         this._readIndex = 0;
-        this._latestObservedTime = null;
-        this._latestRetainedTime = null;
-        this._latestDropTime = null;
+        this._latestObservedTimeMs = null;
+        this._latestRetainedTimeMs = null;
+        this._latestDropTimeMs = null;
         this._totalDropCount = 0;
         this._runningSum = 0;
     }
@@ -228,9 +231,9 @@ export class TimeSampleAccumulator {
         this._sampleCount = 0;
         this._writeIndex = 0;
         this._readIndex = 0;
-        this._latestObservedTime = null;
-        this._latestRetainedTime = null;
-        this._latestDropTime = null;
+        this._latestObservedTimeMs = null;
+        this._latestRetainedTimeMs = null;
+        this._latestDropTimeMs = null;
         this._totalDropCount = 0;
         this._runningSum = 0;
     }
@@ -239,28 +242,29 @@ export class TimeSampleAccumulator {
      * Add a sample value and time to the accumulator. This method returns false if the accumulator
      * is full for the current time window and will be dropped.
      *
-     * Times must be monotonically nondecreasing. Smaller values will throw an exception.
+     * Times are specified in milliseconds and must be monotonically nondecreasing. Smaller values
+     * will throw an exception.
      */
-    push(value: number, time: number): boolean {
+    push(value: number, timeMs: number): boolean {
         // Check for invalid values and times.
         if (!Number.isFinite(value)) {
             throw new Error("sample value must be finite");
         }
 
-        if (!Number.isFinite(time)) {
+        if (!Number.isFinite(timeMs)) {
             throw new Error("sample time must be finite");
         }
 
-        if (this._latestObservedTime != null && time < this._latestObservedTime) {
+        if (this._latestObservedTimeMs != null && timeMs < this._latestObservedTimeMs) {
             throw new Error(
                 "sample time must be equal to or larger than previously pushed sample time",
             );
         }
 
         // Expire samples that have fallen out of the time window.
-        const oldestTime = time - this._requestedWindowSeconds;
+        const oldestTimeMs = timeMs - this._requestedWindowMs;
 
-        while (this._sampleCount > 0 && this._samples[this._readIndex * 2 + 1] <= oldestTime) {
+        while (this._sampleCount > 0 && this._samples[this._readIndex * 2 + 1] <= oldestTimeMs) {
             // Evict this value from the running sum.
             const valueToDrop = this._samples[this._readIndex * 2];
             this._runningSum -= valueToDrop;
@@ -273,7 +277,7 @@ export class TimeSampleAccumulator {
         }
 
         // Always track the time of the latest push even if the sample is dropped.
-        this._latestObservedTime = time;
+        this._latestObservedTimeMs = timeMs;
 
         // Is there space for a new sample to be written?
         const canWrite = this._sampleCount == 0 || this._writeIndex != this._readIndex;
@@ -281,27 +285,27 @@ export class TimeSampleAccumulator {
         if (canWrite) {
             // There is space; write the sample.
             this._samples[this._writeIndex * 2] = value;
-            this._samples[this._writeIndex * 2 + 1] = time;
+            this._samples[this._writeIndex * 2 + 1] = timeMs;
 
             this._writeIndex = (this._writeIndex + 1) % this._sampleCapacity;
 
             // Update running sum, count etc.
             // TODO: Consider caching the minimum and maximum values on push?
-            this._latestRetainedTime = time;
+            this._latestRetainedTimeMs = timeMs;
             this._runningSum += value;
             this._sampleCount += 1;
         } else {
             // No space; record the dropped sample.
-            this._latestDropTime = time;
+            this._latestDropTimeMs = timeMs;
             this._totalDropCount += 1;
         }
 
         return canWrite;
     }
 
-    /** Get the accumulator's time window in seconds. */
-    get requestedWindowSeconds(): number {
-        return this._requestedWindowSeconds;
+    /** Get the accumulator's time window in milliseconds. */
+    get requestedWindowMs(): number {
+        return this._requestedWindowMs;
     }
 
     /**
@@ -310,14 +314,14 @@ export class TimeSampleAccumulator {
      *
      * The retained window is calculated as `newest_retained_timestamp - oldest_retained_timestamp`.
      */
-    get retainedWindowSeconds(): number {
+    get retainedWindowMs(): number {
         // The retained time is always zero if there are zero or one samples.
         if (this.sampleCount <= 1) {
             return 0;
         }
 
         const oldest_time_index = this._readIndex * 2 + 1;
-        return not_null(this._latestRetainedTime) - this._samples[oldest_time_index];
+        return not_null(this._latestRetainedTimeMs) - this._samples[oldest_time_index];
     }
 
     /**
@@ -331,9 +335,8 @@ export class TimeSampleAccumulator {
         }
 
         return (
-            this._latestDropTime == null ||
-            not_null(this._latestRetainedTime) >=
-                this._latestDropTime + this._requestedWindowSeconds
+            this._latestDropTimeMs == null ||
+            not_null(this._latestRetainedTimeMs) >= this._latestDropTimeMs + this._requestedWindowMs
         );
     }
 

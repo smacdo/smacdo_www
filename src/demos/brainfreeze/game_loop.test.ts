@@ -7,6 +7,7 @@ import type { Screen } from "./screen_manager.ts";
 function createInput(): Input {
     return {
         endFrame: vi.fn(),
+        isKeyPressed: vi.fn().mockReturnValue(false),
     } as unknown as Input;
 }
 
@@ -32,7 +33,7 @@ describe("GameLoop", () => {
         const screen = createScreen();
         const gameLoop = new GameLoop(createCanvasContext(), input, screen);
         vi.stubGlobal("requestAnimationFrame", vi.fn().mockReturnValue(1));
-        gameLoop.previousTimestamp = 0;
+        gameLoop.previousTimestampMs = 0;
 
         gameLoop.frame(50);
 
@@ -85,5 +86,45 @@ describe("GameLoop.frame", () => {
         expect(input.endFrame).toHaveBeenCalledTimes(3);
         expect(requestFrame).toHaveBeenCalledTimes(3);
         expect(requestFrame).toHaveBeenLastCalledWith(expect.any(Function));
+    });
+
+    it("skips the frame-time sample on the first frame and records later performance", () => {
+        const gameLoop = new GameLoop(createCanvasContext(), createInput(), createScreen());
+        vi.stubGlobal("requestAnimationFrame", vi.fn().mockReturnValue(1));
+
+        gameLoop.frame(1_000);
+
+        expect(gameLoop._frameTimeMetric.sampleCount).toBe(0);
+
+        gameLoop.frame(1_050);
+
+        expect(gameLoop._frameTimeMetric.sampleCount).toBe(1);
+        expect(gameLoop._frameTimeMetric.averageValue).toBe(50);
+        expect(gameLoop._renderTimeMetric.sampleCount).toBeGreaterThan(0);
+        expect(gameLoop._updateTimeMetric.sampleCount).toBeGreaterThan(0);
+    });
+
+    it("toggles the debug overlay when backtick is pressed", () => {
+        const input = createInput();
+        const gameLoop = new GameLoop(createCanvasContext(), input, createScreen());
+        const renderDebugOverlay = vi
+            .spyOn(gameLoop, "renderDebugOverlay")
+            .mockImplementation(() => {});
+        vi.stubGlobal("requestAnimationFrame", vi.fn().mockReturnValue(1));
+
+        gameLoop.frame(0);
+        expect(renderDebugOverlay).not.toHaveBeenCalled();
+
+        vi.mocked(input.isKeyPressed).mockReturnValueOnce(true).mockReturnValue(false);
+        gameLoop.frame(16);
+        gameLoop.frame(32);
+
+        expect(renderDebugOverlay).toHaveBeenCalledTimes(2);
+
+        vi.mocked(input.isKeyPressed).mockReturnValueOnce(true).mockReturnValue(false);
+        gameLoop.frame(48);
+        gameLoop.frame(64);
+
+        expect(renderDebugOverlay).toHaveBeenCalledTimes(2);
     });
 });
