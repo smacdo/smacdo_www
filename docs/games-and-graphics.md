@@ -51,6 +51,35 @@ Create them during initialization and rebuild when dimensions or relevant inputs
 A constructor called inside an animation callback is a review candidate, not proof of a
 leak — verify with runtime profiling before acting.
 
+## Future 2D GPU renderer
+
+Agreed 2026-11-15: after the Canvas 2D sprite path is stable, explore a hand-built WebGL or WebGPU
+renderer as a learning project. The goals are native-style 2D rendering fundamentals and a small
+foundation for future games, not a feature-complete engine. Defer the WebGL-versus-WebGPU choice
+until this checkpoint starts; the current display and sprite work must not depend on that choice.
+
+Keep Canvas-specific drawing localized as the current renderer grows, but do not create an abstract
+multi-backend interface before real sprite operations establish the boundary. Game rules, viewport
+fitting, atlas definitions, render data, and text layout should not depend unnecessarily on a
+particular graphics API.
+
+Suggested learning sequence:
+
+1. Draw one textured quad with an orthographic transform and alpha blending.
+2. Draw atlas sprites through a small batch, learning vertex or instance data, UVs, ordering, and
+   when batches must flush.
+3. Add basic shaders for per-sprite color and a small demonstrated effect.
+4. Explore texture arrays only when multiple textures or atlas switches create a concrete need.
+5. Load a bitmap-font atlas and glyph metrics, then render glyphs through the sprite batch. Keep
+   text measurement, line layout, and basic formatting such as color separate from GPU submission.
+6. Replace or supplement the bitmap font with an SDF font, using the shader to explore scalable
+   edges, outlines, and other small formatting effects.
+
+Canvas 2D may remain useful for debug information or deliberately separate effects. A GPU scene and
+a Canvas 2D overlay need separate stacked canvas elements (or a DOM overlay); one canvas element
+cannot simultaneously own its 2D and GPU rendering contexts. Do not add that overlay split until the
+GPU work or another concrete need requires it.
+
 ## WASM Games
 
 - Built in the `turboprop` repo; CI publishes artifacts to `~/turboprop-demos/<slug>/` on the server

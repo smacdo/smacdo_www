@@ -160,6 +160,36 @@ assuming the current 8 x 8 board.
 
 ## After MVP
 
+### Next checkpoints: rendering and sprites
+
+Agreed 2026-11-15: improve the graphics next, while building only the reusable 2D pieces supported
+by concrete needs. Keep each checkpoint playable and verify representative display conditions rather
+than attempting every device concern at once.
+
+1. Establish the display foundation before judging sprite art. Preserve the current 512 × 512
+   layout during the refactor, but treat it as the initial 8 × 8 board extent rather than a renderer
+   constraint. Derive future board extents from level dimensions. Treat CSS size, backing-bitmap
+   size, and device-pixel ratio independently; fit arbitrary logical extents into the available
+   output without stretching or resetting game state when size or orientation changes. Make the
+   image-smoothing policy explicit.
+2. Add one static Brainfreeze sprite atlas and a small image-loading path. Keep atlas regions as
+   plain TypeScript data, load the image once, replace board and entity primitives, and leave title
+   and modal text alone. Do not build sprite animation machinery yet.
+3. Compare the proven Brainfreeze pieces with Block Breaker's existing sprite and resource code.
+   Extract only demonstrated overlap; do not merge the games' loops or generalize a 2D engine yet.
+4. Add movement animation after static sprites are working, using the existing fixed-step render
+   interpolation contract and explicit previous/current visual state.
+
+For the display checkpoint, sample narrow and wide layouts, portrait and landscape orientation, and
+at least one standard-DPI and one high-DPI display. Rotation is a resize/input-layout event, not a
+separate rendering architecture.
+
+The Canvas 2D sprite pass is a reference implementation, not a permanent rendering-backend
+decision. Keep game rules, viewport fitting, asset definitions, and text layout separable from
+Canvas-specific drawing as concrete boundaries emerge, without designing a generic multi-backend
+API in advance. The later GPU-renderer learning path is recorded in
+[games and graphics](../games-and-graphics.md#future-2d-gpu-renderer).
+
 - Consider movement animation and optional restart confirmation (existing code
   TODOs, not required for the current prototype). The bounded fixed-step accumulator and render
   interpolation parameter are in place; movement animation still needs previous/current visual
