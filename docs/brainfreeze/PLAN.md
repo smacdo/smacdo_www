@@ -134,8 +134,10 @@ These are candidate responsibilities, not required classes to create immediately
 | DebugOverlay      | Small, useful development readouts                             |
 | GameUI            | Minimal Canvas HUD, menus, and reusable buttons as needed      |
 
-Screens currently expose `update(dt, input)` and `render(context)`; lifecycle hooks can be added when
-a concrete transition needs them, and no base class is required. Player and crate data remain plain
+Screens expose `frameUpdate(dt, HeldInput)`, `fixedUpdate(dt, FixedInput)`, and `render(context, alpha)`.
+The loop publishes input edges before each fixed update; `FixedInput` also exposes held state.
+Lifecycle hooks can be added when a concrete transition needs them, and no base class is required.
+Player and crate data remain plain
 state until behavior justifies classes. Store
 player coordinates directly on the live game state and crate/goal coordinates directly on their
 records. Do not introduce nested `Position` or `Vector` wrappers solely to group `x` and `y`.
@@ -156,8 +158,9 @@ assuming the current 8 x 8 board.
 ## After MVP
 
 - Consider movement animation and optional restart confirmation (existing code
-  TODOs, not required for the current prototype). A fixed timestep accumulator
-  remains deferred despite its code TODO.
+  TODOs, not required for the current prototype). The bounded fixed-step accumulator and render
+  interpolation parameter are in place; movement animation still needs previous/current visual
+  state. Pause/resume timing reset remains an open loop TODO.
 - Text level parsing via a plain parseLevel(text) function. Choose the symbol legend
   and handle entities on goals, whitespace, and invalid input then.
 - Sprite sheets and a small asset loader.

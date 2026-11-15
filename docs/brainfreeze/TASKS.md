@@ -25,6 +25,11 @@ a feature.
 - [x] Add focused tests around the remaining runtime boundaries: keyboard held/pressed/blur state,
       action mapping and frame timing, the completion overlay, and demo bootstrap. Keep `level.ts`
       type-only and avoid tests that merely repeat the static `level1.ts` fixture.
+      Input coverage rewritten 2026-11-13: 16 passing tests for fixed-tick edge publication,
+      short taps, auto-repeat, independent keys, snapshot stability, and focus loss, with isolated
+      listeners per test. Loop and screen tests migrated to the new fixed-update API, with coverage
+      for accumulator remainders, catch-up bounds and dropped time, input delivery across frames,
+      interpolation forwarding, transitions, modal input priority, debug metrics, and overlay toggles.
 - [x] Simplify .gitignore. Remove unrelated Vite-repository patterns and duplicates;
       reconcile `.vscode/*` plus the extensions.json exception with the later rule
       that ignores the whole `.vscode` directory. Preserve intended generated-file
@@ -37,6 +42,10 @@ a feature.
       images/logos, public icons, and the whole Vite scaffolding were dropped.
 
 ## Gameplay and integration follow-ups
+
+Browser verification checkpoint, 2026-11-14: the local Zola server was running, but Chrome navigation
+and tab-inspection tools failed repeatedly before the game could be observed. The fixed-step/input
+changes still need a real-browser smoke check. Use the [checklist](README.md#browser-smoke-check).
 
 - [ ] Make canvas text sharp at its displayed size. `demo.ts` fixes the backing bitmap at
       512x512 while `#game-canvas` stretches to its container, so the browser resamples the

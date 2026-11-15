@@ -4,8 +4,24 @@ import { DebugMetrics } from "./debug_metrics.ts";
 import { DebugOverlay } from "./debug_overlay.ts";
 
 // TODO: rename private members to underscore to match convention. also mark as private!
+// TODO: Detect suspend/resume events and then consider resetting loop timer, eg:
+//        previousTimestampMs = null
+//        accumulatorFixedStep = 0
+
+const DEFAULT_FIXED_TIMESTEP_SEC = 1 / 60;
+const DEFAULT_MAX_STEPS_PER_FRAME = 5;
+const MAX_FRAME_DELTA_SEC = 0.1;
 
 export class GameLoop {
+    /** The amount of time (in fractions of a seconds) per simulation update. */
+    fixedTimestepSec: number;
+
+    /** The maximum number of updates allowed per frame. */
+    maxStepsPerFrame: number;
+
+    /**  Tracks the amount of time that has passed since the last simulation update. */
+    frameAccumulatorSec: number;
+
     canvasContext: CanvasRenderingContext2D;
     input: Input;
     previousTimestampMs: number | null;
@@ -16,6 +32,10 @@ export class GameLoop {
     constructor(canvasContext: CanvasRenderingContext2D, input: Input, initialScreen: Screen) {
         this.canvasContext = canvasContext;
         this.input = input;
+
+        this.fixedTimestepSec = DEFAULT_FIXED_TIMESTEP_SEC;
+        this.maxStepsPerFrame = DEFAULT_MAX_STEPS_PER_FRAME;
+        this.frameAccumulatorSec = 0;
         this.previousTimestampMs = null;
         this.screenManager = new ScreenManager(initialScreen);
         this.debugMetrics = new DebugMetrics();
@@ -37,34 +57,67 @@ export class GameLoop {
         this.debugMetrics.onAnimationFrameStarted(timestampMs);
 
         // Calculate the amount of time that has elapsed since the last time `frame()` was called.
-        const rawDeltaTimeMs =
-            this.previousTimestampMs === null ? 0 : timestampMs - this.previousTimestampMs;
-        const deltaTimeMs = Math.min(rawDeltaTimeMs, 100);
+        // The first frame establishes the clock and will not advance the simulation.
+        const frameDeltaSec =
+            this.previousTimestampMs === null ? 0 : (timestampMs - this.previousTimestampMs) / 1000;
+        const clampedDeltaSec = Math.min(frameDeltaSec, MAX_FRAME_DELTA_SEC); // Protect against unusually large gaps.
 
         this.previousTimestampMs = timestampMs;
 
-        // TODO: Implement a fixed time step accumulator rather than running one update and render
-        // each animation frame callback.
-
-        // Advance game simulation render.
+        // Perform variable rate updates (input processing, ui, animation etc) exactly once per frame.
         {
-            this.debugMetrics.onGameUpdateStart();
-            this.screenManager.update(deltaTimeMs / 1000, this.input);
-            this.debugMetrics.onGameUpdateComplete();
+            // TODO: track variable rate update time
+            this.screenManager.frameUpdate(clampedDeltaSec, this.input);
         }
 
-        // Render the game.
+        // Advance game state by consiuming accumulated time to run zero or more fixed updates. The
+        // number of fixed steps is clamped to prevent simulation runaway.
+        this.debugMetrics.onGameFixedUpdateBatchStart();
+
+        this.frameAccumulatorSec += clampedDeltaSec;
+
+        let droppedTimeSec = frameDeltaSec - clampedDeltaSec;
+        let steps = 0;
+
+        while (this.frameAccumulatorSec >= this.fixedTimestepSec && steps < this.maxStepsPerFrame) {
+            this.input.beginFixedUpdate();
+            this.debugOverlay.inputUpdate(this.input);
+
+            this.debugMetrics.onGameFixedUpdateStepStart();
+            this.screenManager.fixedUpdate(this.fixedTimestepSec, this.input);
+            this.debugMetrics.onGameFixedUpdateSetComplete();
+
+            this.frameAccumulatorSec -= this.fixedTimestepSec;
+            steps += 1;
+        }
+
+        this.debugMetrics.onGameFixedUpdateBatchComplete();
+
+        // Overload policy: Drop overdue simulation time while retaining the fraction towards the
+        // next fixed update.
+        if (this.frameAccumulatorSec >= this.fixedTimestepSec) {
+            const remainderSec = this.frameAccumulatorSec % this.fixedTimestepSec;
+            droppedTimeSec += this.frameAccumulatorSec - remainderSec;
+
+            this.frameAccumulatorSec = remainderSec;
+        }
+
+        this.debugMetrics.recordFixedUpdateBatch(steps, droppedTimeSec);
+
+        // Render the game state.
+        const alpha = this.frameAccumulatorSec / this.fixedTimestepSec;
+
         {
             this.debugMetrics.onGameRenderStart();
-            this.screenManager.render(this.canvasContext); // TODO: clear the canvas each frame.
+            // TODO: clear the canvas each frame.
+            this.screenManager.render(this.canvasContext, alpha);
             this.debugMetrics.onGameRenderComplete();
         }
 
-        this.debugOverlay.update(this.input);
+        // Render the debug overlay.
         this.debugOverlay.render(this.canvasContext, this.debugMetrics);
 
-        // Post frame clean up.
-        this.input.endFrame();
+        // Post frame clean up. Clears per-frame input data, metrics etc.
         requestAnimationFrame((timestamp) => this.frame(timestamp));
     }
 }

@@ -1,4 +1,4 @@
-import { Input } from "./input.ts";
+import { FixedInput, HeldInput } from "./input.ts";
 import { LevelPack } from "./level_pack.ts";
 import { Screen } from "./screen_manager.ts";
 import { TILE_WALL, SokobanGame } from "./sokoban_game.ts";
@@ -16,45 +16,37 @@ export class SokobanGameScreen implements Screen {
         this._activeModal = null;
     }
 
-    update(_deltaTime: number, input: Input): Screen | null {
+    frameUpdate(_deltaTime: number, _input: HeldInput): void {}
+
+    fixedUpdate(_deltaTime: number, input: FixedInput): Screen | null {
         // Perform player's requested action.
         if (this._activeModal == null) {
-            if (input.isKeyPressed("r")) {
-                // TODO: Consider asking for confirmation when restarting level.
+            if (input.wasKeyPressed("r")) {
                 this._game.restart();
-            } else if (input.isKeyPressed("z")) {
+            } else if (input.wasKeyPressed("z")) {
                 this._game.undo();
-            } else if (input.isKeyPressed("w")) {
+            } else if (input.wasKeyPressed("w")) {
                 this._game.move(0, -1);
-            } else if (input.isKeyPressed("s")) {
+            } else if (input.wasKeyPressed("s")) {
                 this._game.move(0, 1);
-            } else if (input.isKeyPressed("a")) {
+            } else if (input.wasKeyPressed("a")) {
                 this._game.move(-1, 0);
-            } else if (input.isKeyPressed("d")) {
+            } else if (input.wasKeyPressed("d")) {
                 this._game.move(1, 0);
             }
         } else {
             let exitModal = false;
 
-            if (input.isKeyPressed("r")) {
+            if (input.wasKeyPressed("r")) {
                 this._game.restart();
                 exitModal = true;
-            } else if (input.isKeyPressed("z")) {
+            } else if (input.wasKeyPressed("z")) {
                 this._game.undo();
                 exitModal = true;
-            } else {
-                switch (this._activeModal.kind) {
-                    case "level-complete":
-                        if (input.isKeyPressed("Enter")) {
-                            this._levelPack.advance();
-                            this._game = new SokobanGame(this._levelPack.currentLevel);
-                            exitModal = true;
-                        }
-
-                        break;
-                    case "pack-complete":
-                        break;
-                }
+            } else if (input.wasKeyPressed("Enter") && this._activeModal.kind == "level-complete") {
+                this._levelPack.advance();
+                this._game = new SokobanGame(this._levelPack.currentLevel);
+                exitModal = true;
             }
 
             if (exitModal) {
@@ -74,7 +66,7 @@ export class SokobanGameScreen implements Screen {
         return null;
     }
 
-    render(canvasContext: CanvasRenderingContext2D): void {
+    render(canvasContext: CanvasRenderingContext2D, _alpha: number): void {
         //const canvas = canvasContext.canvas;
 
         // Style configuration.

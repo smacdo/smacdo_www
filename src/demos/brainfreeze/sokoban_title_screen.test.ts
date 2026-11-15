@@ -1,36 +1,54 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { Input } from "./input.ts";
+import type { FixedInput } from "./input.ts";
 import { ScreenManager, type Screen } from "./screen_manager.ts";
 import { SokobanTitleScreen } from "./sokoban_title_screen.ts";
 
+function createInput(...pressedKeys: string[]): FixedInput {
+    return {
+        isKeyDown: (key) => pressedKeys.includes(key),
+        wasKeyPressed: (key) => pressedKeys.includes(key),
+        wasKeyReleased: () => false,
+    };
+}
+
 describe("SokobanTitleScreen", () => {
-    it("stays on the title until Enter, then renders gameplay", () => {
-        const gameScreen: Screen = {
-            update: vi.fn().mockReturnValue(null),
-            render: vi.fn(),
-        };
-        const manager = new ScreenManager(new SokobanTitleScreen(gameScreen));
+    it("stays on the title until a fixed update sees Enter, then renders gameplay", () => {
+        const gameScreen = {
+            frameUpdate: vi.fn<Screen["frameUpdate"]>(),
+            fixedUpdate: vi.fn<Screen["fixedUpdate"]>().mockReturnValue(null),
+            render: vi.fn<Screen["render"]>(),
+        } satisfies Screen;
+        const titleScreen = new SokobanTitleScreen(gameScreen);
+        const manager = new ScreenManager(titleScreen);
         const context = { fillText: vi.fn() } as unknown as CanvasRenderingContext2D;
-        let pressedKey = "w";
-        const input = {
-            isKeyPressed: (key: string) => key === pressedKey,
-        } as Input;
 
-        manager.update(0, input);
-        manager.render(context);
+        manager.frameUpdate(0.008, createInput("Enter"));
+        manager.fixedUpdate(1 / 60, createInput("w"));
+        manager.render(context, 0.5);
 
-        expect(manager.activeScreen).not.toBe(gameScreen);
+        expect(manager.activeScreen).toBe(titleScreen);
         expect(context.fillText).toHaveBeenCalledWith("Brainfreeze", 80, 80);
         expect(gameScreen.render).not.toHaveBeenCalled();
 
-        pressedKey = "Enter";
-        manager.update(0, input);
-        manager.render(context);
+        manager.fixedUpdate(1 / 60, createInput("Enter"));
+        manager.render(context, 0.25);
 
         expect(manager.activeScreen).toBe(gameScreen);
-        expect(gameScreen.update).not.toHaveBeenCalled();
-        expect(gameScreen.render).toHaveBeenCalledOnce();
-        expect(gameScreen.render).toHaveBeenCalledWith(context);
+        expect(gameScreen.fixedUpdate).not.toHaveBeenCalled();
+        expect(gameScreen.render).toHaveBeenCalledExactlyOnceWith(context, 0.25);
+    });
+
+    it("does not start again from held Enter without a new press", () => {
+        const gameScreen: Screen = {
+            frameUpdate: vi.fn(),
+            fixedUpdate: vi.fn().mockReturnValue(null),
+            render: vi.fn(),
+        };
+        const titleScreen = new SokobanTitleScreen(gameScreen);
+        const input = createInput();
+        input.isKeyDown = () => true;
+
+        expect(titleScreen.fixedUpdate(1 / 60, input)).toBeNull();
     });
 });

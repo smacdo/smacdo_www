@@ -19,8 +19,9 @@ migration in favor of it.
   undo, restart, and completion without touching the DOM, Canvas, or input events.
 - **Static terrain and dynamic entities stay separate**, and gameplay uses grid coordinates.
   Level definitions stay separate from mutable state so restart can reuse initial positions.
-- **Continuous `requestAnimationFrame` loop with discrete moves.** No fixed-timestep accumulator
-  yet, despite the TODO in `game_loop.ts`. Primitive rendering first.
+- **Continuous `requestAnimationFrame` rendering with bounded fixed-step simulation.** Input edges
+  are published once per fixed update; gameplay still uses discrete moves. Rendering receives an
+  interpolation fraction; smooth movement and sprite animation remain future work.
 - **Canvas is the long-term home for game-facing UI.** Small plain-HTML controls are allowed as an
   incremental bridge for early mobile and responsive work, and DOM remains appropriate for debug
   controls. Do not add a UI framework.

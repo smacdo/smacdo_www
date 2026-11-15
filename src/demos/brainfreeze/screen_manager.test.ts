@@ -1,61 +1,80 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { Input } from "./input.ts";
+import type { FixedInput, HeldInput } from "./input.ts";
 import { ScreenManager, type Screen } from "./screen_manager.ts";
 
-function createInput(): Input {
-    return {} as Input;
-}
-
-function createScreen(nextScreen: Screen | null = null): Screen {
+function createInput(): FixedInput {
     return {
-        update: vi.fn().mockReturnValue(nextScreen),
-        render: vi.fn(),
+        isKeyDown: vi.fn().mockReturnValue(false),
+        wasKeyPressed: vi.fn().mockReturnValue(false),
+        wasKeyReleased: vi.fn().mockReturnValue(false),
     };
 }
 
+function createScreen(nextScreen: Screen | null = null) {
+    return {
+        frameUpdate: vi.fn<Screen["frameUpdate"]>(),
+        fixedUpdate: vi.fn<Screen["fixedUpdate"]>().mockReturnValue(nextScreen),
+        render: vi.fn<Screen["render"]>(),
+    } satisfies Screen;
+}
+
 describe("ScreenManager", () => {
-    it("keeps the active screen when update returns null", () => {
+    it("delegates frame updates with elapsed time and held input without advancing simulation", () => {
+        const screen = createScreen();
+        const input: HeldInput = { isKeyDown: vi.fn().mockReturnValue(true) };
+        const manager = new ScreenManager(screen);
+
+        manager.frameUpdate(0.008, input);
+
+        expect(screen.frameUpdate).toHaveBeenCalledExactlyOnceWith(0.008, input);
+        expect(screen.fixedUpdate).not.toHaveBeenCalled();
+        expect(screen.render).not.toHaveBeenCalled();
+        expect(manager.activeScreen).toBe(screen);
+    });
+
+    it("delegates fixed updates and keeps the active screen when no replacement is returned", () => {
         const screen = createScreen();
         const input = createInput();
         const manager = new ScreenManager(screen);
 
-        manager.update(0.05, input);
+        manager.fixedUpdate(1 / 60, input);
 
-        expect(screen.update).toHaveBeenCalledOnce();
-        expect(screen.update).toHaveBeenCalledWith(0.05, input);
+        expect(screen.fixedUpdate).toHaveBeenCalledExactlyOnceWith(1 / 60, input);
+        expect(screen.frameUpdate).not.toHaveBeenCalled();
         expect(manager.activeScreen).toBe(screen);
     });
 
-    it("replaces the active screen when update returns another screen", () => {
+    it("replaces a screen without updating the replacement again in the same tick", () => {
         const nextScreen = createScreen();
         const initialScreen = createScreen(nextScreen);
         const manager = new ScreenManager(initialScreen);
+        const input = createInput();
 
-        manager.update(0, createInput());
+        manager.fixedUpdate(1 / 60, input);
 
         expect(manager.activeScreen).toBe(nextScreen);
-        expect(nextScreen.update).not.toHaveBeenCalled();
+        expect(initialScreen.fixedUpdate).toHaveBeenCalledExactlyOnceWith(1 / 60, input);
+        expect(nextScreen.fixedUpdate).not.toHaveBeenCalled();
+
+        manager.fixedUpdate(1 / 60, input);
+
+        expect(nextScreen.fixedUpdate).toHaveBeenCalledExactlyOnceWith(1 / 60, input);
+        expect(initialScreen.fixedUpdate).toHaveBeenCalledOnce();
     });
 
-    it("renders the active screen", () => {
+    it("renders the replacement with the context and interpolation fraction", () => {
         const context = {} as CanvasRenderingContext2D;
-        const screen = createScreen();
-        const manager = new ScreenManager(screen);
-
-        manager.render(context);
-
-        expect(screen.render).toHaveBeenCalledOnce();
-        expect(screen.render).toHaveBeenCalledWith(context);
-    });
-
-    it("allows an explicit screen replacement", () => {
         const initialScreen = createScreen();
         const nextScreen = createScreen();
         const manager = new ScreenManager(initialScreen);
 
         manager.replace(nextScreen);
+        manager.render(context, 0.375);
 
         expect(manager.activeScreen).toBe(nextScreen);
+        expect(initialScreen.render).not.toHaveBeenCalled();
+        expect(nextScreen.render).toHaveBeenCalledExactlyOnceWith(context, 0.375);
+        expect(nextScreen.fixedUpdate).not.toHaveBeenCalled();
     });
 });

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { Input } from "./input.ts";
+import type { FixedInput } from "./input.ts";
 import type { Level } from "./level.ts";
 import { LevelPack } from "./level_pack.ts";
 import { SokobanGame } from "./sokoban_game.ts";
@@ -16,12 +16,14 @@ function createLevel(row = 1): Level {
     };
 }
 
-function createInput(...pressedKeys: string[]): Input {
+function createInput(...pressedKeys: string[]): FixedInput {
     const pressed = new Set(pressedKeys);
 
     return {
-        isKeyPressed: vi.fn((key: string) => pressed.has(key)),
-    } as unknown as Input;
+        wasKeyPressed: vi.fn((key: string) => pressed.has(key)),
+        wasKeyReleased: () => false,
+        isKeyDown: (key: string) => pressed.has(key),
+    };
 }
 
 function createCanvasContext(): CanvasRenderingContext2D {
@@ -37,14 +39,14 @@ function createCanvasContext(): CanvasRenderingContext2D {
 }
 
 function completeLevel(screen: SokobanGameScreen) {
-    screen.update(0, createInput("d"));
+    screen.fixedUpdate(0, createInput("d"));
 }
 
 afterEach(() => {
     vi.restoreAllMocks();
 });
 
-describe("SokobanGameScreen.update", () => {
+describe("SokobanGameScreen.fixedUpdate", () => {
     it.each([
         { key: "w", expectedDx: 0, expectedDy: -1 },
         { key: "s", expectedDx: 0, expectedDy: 1 },
@@ -54,7 +56,7 @@ describe("SokobanGameScreen.update", () => {
         const move = vi.spyOn(SokobanGame.prototype, "move").mockReturnValue(true);
         const screen = new SokobanGameScreen(new LevelPack([createLevel()]));
 
-        screen.update(0, createInput(key));
+        screen.fixedUpdate(0, createInput(key));
 
         expect(move).toHaveBeenCalledOnce();
         expect(move).toHaveBeenCalledWith(expectedDx, expectedDy);
@@ -65,7 +67,7 @@ describe("SokobanGameScreen.update", () => {
         const move = vi.spyOn(SokobanGame.prototype, "move");
         const screen = new SokobanGameScreen(new LevelPack([createLevel()]));
 
-        screen.update(0, createInput("r"));
+        screen.fixedUpdate(0, createInput("r"));
 
         expect(restart).toHaveBeenCalledOnce();
         expect(move).not.toHaveBeenCalled();
@@ -76,7 +78,7 @@ describe("SokobanGameScreen.update", () => {
         const move = vi.spyOn(SokobanGame.prototype, "move");
         const screen = new SokobanGameScreen(new LevelPack([createLevel()]));
 
-        screen.update(0, createInput("z"));
+        screen.fixedUpdate(0, createInput("z"));
 
         expect(undo).toHaveBeenCalledOnce();
         expect(move).not.toHaveBeenCalled();
@@ -88,7 +90,7 @@ describe("SokobanGameScreen.update", () => {
         const move = vi.spyOn(SokobanGame.prototype, "move");
         const screen = new SokobanGameScreen(new LevelPack([createLevel()]));
 
-        screen.update(0, createInput("r", "z", "w"));
+        screen.fixedUpdate(0, createInput("r", "z", "w"));
 
         expect(restart).toHaveBeenCalledOnce();
         expect(undo).not.toHaveBeenCalled();
@@ -100,7 +102,7 @@ describe("SokobanGameScreen.update", () => {
         const levelPack = new LevelPack([firstLevel, createLevel(2)]);
         const screen = new SokobanGameScreen(levelPack);
 
-        screen.update(0, createInput("Enter"));
+        screen.fixedUpdate(0, createInput("Enter"));
 
         expect(levelPack.currentLevel).toBe(firstLevel);
     });
@@ -111,10 +113,10 @@ describe("SokobanGameScreen.update", () => {
         const screen = new SokobanGameScreen(levelPack);
 
         completeLevel(screen);
-        screen.update(0, createInput("Enter"));
+        screen.fixedUpdate(0, createInput("Enter"));
 
         const context = createCanvasContext();
-        screen.render(context);
+        screen.render(context, 0.5);
 
         expect(levelPack.currentLevel).toBe(secondLevel);
         expect(context.fillRect).toHaveBeenCalledWith(68, 132, 56, 56);
@@ -127,7 +129,7 @@ describe("SokobanGameScreen.update", () => {
         const screen = new SokobanGameScreen(levelPack);
 
         completeLevel(screen);
-        screen.update(0, createInput("Enter"));
+        screen.fixedUpdate(0, createInput("Enter"));
 
         expect(levelPack.currentLevel).toBe(onlyLevel);
     });
@@ -138,7 +140,7 @@ describe("SokobanGameScreen.update", () => {
         completeLevel(screen);
         move.mockClear();
 
-        screen.update(0, createInput(key));
+        screen.fixedUpdate(0, createInput(key));
 
         expect(move).not.toHaveBeenCalled();
     });
@@ -148,9 +150,9 @@ describe("SokobanGameScreen.update", () => {
         const screen = new SokobanGameScreen(new LevelPack([createLevel(), createLevel(2)]));
         completeLevel(screen);
 
-        screen.update(0, createInput("r"));
+        screen.fixedUpdate(0, createInput("r"));
         const context = createCanvasContext();
-        screen.render(context);
+        screen.render(context, 0.5);
 
         expect(restart).toHaveBeenCalledOnce();
         expect(context.fillText).not.toHaveBeenCalled();
@@ -161,9 +163,9 @@ describe("SokobanGameScreen.update", () => {
         const screen = new SokobanGameScreen(new LevelPack([createLevel()]));
         completeLevel(screen);
 
-        screen.update(0, createInput("z"));
+        screen.fixedUpdate(0, createInput("z"));
         const context = createCanvasContext();
-        screen.render(context);
+        screen.render(context, 0.5);
 
         expect(undo).toHaveBeenCalledOnce();
         expect(context.fillText).not.toHaveBeenCalled();
@@ -175,7 +177,7 @@ describe("SokobanGameScreen.update", () => {
         const screen = new SokobanGameScreen(levelPack);
         completeLevel(screen);
 
-        screen.update(0, createInput("r", "Enter"));
+        screen.fixedUpdate(0, createInput("r", "Enter"));
 
         expect(levelPack.currentLevel).toBe(firstLevel);
     });
@@ -183,7 +185,54 @@ describe("SokobanGameScreen.update", () => {
     it("returns no screen transition while gameplay remains active", () => {
         const screen = new SokobanGameScreen(new LevelPack([createLevel()]));
 
-        expect(screen.update(0, createInput())).toBeNull();
+        expect(screen.fixedUpdate(0, createInput())).toBeNull();
+    });
+
+    it("does not move from held input without a press edge", () => {
+        const move = vi.spyOn(SokobanGame.prototype, "move");
+        const screen = new SokobanGameScreen(new LevelPack([createLevel()]));
+        const input = createInput();
+        input.isKeyDown = (key) => key === "d";
+
+        screen.frameUpdate(0.008, input);
+        screen.fixedUpdate(1 / 60, input);
+
+        expect(move).not.toHaveBeenCalled();
+    });
+
+    it("chooses one movement when several direction presses arrive in a tick", () => {
+        const move = vi.spyOn(SokobanGame.prototype, "move").mockReturnValue(true);
+        const screen = new SokobanGameScreen(new LevelPack([createLevel()]));
+
+        screen.fixedUpdate(1 / 60, createInput("w", "d"));
+
+        expect(move).toHaveBeenCalledExactlyOnceWith(0, -1);
+    });
+
+    it("does not accept the completion modal in the same tick as the winning move", () => {
+        const firstLevel = createLevel();
+        const pack = new LevelPack([firstLevel, createLevel(2)]);
+        const screen = new SokobanGameScreen(pack);
+        const context = createCanvasContext();
+
+        screen.fixedUpdate(1 / 60, createInput("d", "Enter"));
+        screen.render(context, 0.5);
+
+        expect(pack.currentLevel).toBe(firstLevel);
+        expect(context.fillText).toHaveBeenCalledWith("Level complete!", 80, 80);
+    });
+
+    it("accepts the completion modal even when a direction is pressed too", () => {
+        const secondLevel = createLevel(2);
+        const pack = new LevelPack([createLevel(), secondLevel]);
+        const screen = new SokobanGameScreen(pack);
+        completeLevel(screen);
+        const move = vi.spyOn(SokobanGame.prototype, "move");
+
+        screen.fixedUpdate(1 / 60, createInput("w", "Enter"));
+
+        expect(pack.currentLevel).toBe(secondLevel);
+        expect(move).not.toHaveBeenCalled();
     });
 });
 
@@ -193,7 +242,7 @@ describe("SokobanGameScreen.render", () => {
         const screen = new SokobanGameScreen(new LevelPack([createLevel()]));
         completeLevel(screen);
 
-        screen.render(context);
+        screen.render(context, 0.5);
 
         expect(context.fillText).toHaveBeenCalledOnce();
         expect(context.fillText).toHaveBeenCalledWith("YOU ARE WINNER", 50, 100);
@@ -204,7 +253,7 @@ describe("SokobanGameScreen.render", () => {
         const screen = new SokobanGameScreen(new LevelPack([createLevel(), createLevel(2)]));
         completeLevel(screen);
 
-        screen.render(context);
+        screen.render(context, 0.5);
 
         expect(context.fillText).toHaveBeenCalledTimes(2);
         expect(context.fillText).toHaveBeenNthCalledWith(1, "Level complete!", 80, 80);
@@ -220,7 +269,7 @@ describe("SokobanGameScreen.render", () => {
         const context = createCanvasContext();
         const screen = new SokobanGameScreen(new LevelPack([createLevel()]));
 
-        screen.render(context);
+        screen.render(context, 0.5);
 
         expect(context.fillText).not.toHaveBeenCalled();
     });

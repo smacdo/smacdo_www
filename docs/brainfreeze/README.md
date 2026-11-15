@@ -13,7 +13,10 @@ and which decisions are locked.
 Three hardcoded levels support grid movement, crate pushing, goal highlighting, completion
 detection, restart, snapshot undo, and progression through a `LevelPack`. A title screen starts
 gameplay on Enter. Controls: WASD to move, R to restart, Z to undo, and Enter to advance after
-completing a non-final level. The game uses a continuous frame loop with discrete input actions.
+completing a non-final level. The game renders through `requestAnimationFrame` and advances gameplay
+at a fixed 60 Hz, with at most five catch-up steps per frame. Input edges persist until a fixed update
+publishes them and are not replayed during catch-up. Gameplay still uses discrete moves; the render
+contract supplies an interpolation fraction for future smooth animation.
 `ScreenManager` owns the active screen;
 `SokobanGameScreen` owns gameplay input, rendering, level progression, and completion modals; and
 `sokoban_game.ts` owns browser-independent rules and the live state for one level at a time.
@@ -45,6 +48,36 @@ just this demo.
 Run `npm run check` from the repository root for typechecking, linting, formatting, and unit tests.
 Use `npm run format` to apply formatting fixes.
 
+### Browser smoke check
+
+Use a real browser for this check; passing jsdom tests does not verify Canvas output or browser
+keyboard delivery. Read the applicable browser skill and the connected browser's current API
+documentation before operating it. Use a fresh test tab and preserve existing user tabs.
+
+1. Check whether the development server is already listening on `127.0.0.1:1111`; reuse it if so.
+   Otherwise run `npm run dev` from the repository root. Use the dev command so source changes rebuild
+   the bundles as well as serving the site. Do not stop a server that was already running.
+2. Open `http://127.0.0.1:1111/games/brainfreeze/` and verify the title and Enter prompt visually.
+   Reload after a build change if live reload did not run. Click the canvas/page to establish keyboard
+   focus, then press Enter and verify the board appears.
+3. On level one, the player starts at `(1, 3)`, the crate at `(3, 3)`, and the goal at `(6, 3)`.
+   Press D once: the player moves to `(2, 3)` without pushing. Press Z: the initial state returns.
+   Press D twice: the player reaches `(3, 3)` and the crate moves to `(4, 3)`. Press R: both reset.
+4. Press A at the initial position: the left wall blocks movement. Press W then S: the player moves
+   up and back. Separate key presses with a visual observation; avoid batching fast taps into a
+   single simulation tick. Holding a movement key should produce one move until released/repressed.
+5. Press backtick to show the debug overlay. Confirm timing/FPS values are present and finite, then
+   hide it with a fresh backtick press. Confirm gameplay still responds and the board redraws.
+6. From the initial level-one state, press D four times to complete the level. Confirm the modal
+   blocks ordinary movement. Z should undo the winning push and dismiss the modal; D should win
+   again. Enter should advance to level two, which has two crates.
+7. Check wide and narrow layouts and both site themes. Verify the game remains visible and playable;
+   backing-bitmap text sharpness is a separate known task. Inspect browser console errors rather than
+   inferring their absence from a working screen.
+8. Close the test tab and stop only a development server started for this check. Record the browser,
+   checks performed, errors found, and any checks that could not be completed. Follow the browser
+   skill's stop conditions on tool failures; an attempted check is not a passing result.
+
 ## Files to know
 
 All paths relative to `src/demos/brainfreeze/`:
@@ -57,6 +90,8 @@ All paths relative to `src/demos/brainfreeze/`:
 - `level_pack.ts`: ordered level-pack state and progression.
 - `sokoban_game.ts`: movement rules, completion, restart, and undo. No browser APIs.
 - `input.ts`: held/pressed keyboard state and focus-loss handling.
+- `debug_metrics.ts`: frame intervals, render and simulation durations, update counts, and dropped time.
+- `debug_overlay.ts`: backtick-toggleable timing and FPS readout.
 - `level.ts`: shared level types.
 - `levels/`: the three hardcoded level definitions.
 

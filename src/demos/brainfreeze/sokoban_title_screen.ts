@@ -1,4 +1,4 @@
-import { Input } from "./input.ts";
+import { FixedInput, HeldInput } from "./input.ts";
 import { Screen } from "./screen_manager.ts";
 
 export class SokobanTitleScreen implements Screen {
@@ -8,14 +8,17 @@ export class SokobanTitleScreen implements Screen {
         this._nextScreen = nextScreen;
     }
 
-    update(_deltaTime: number, input: Input): Screen | null {
-        if (input.isKeyPressed("Enter")) {
+    frameUpdate(_deltaTime: number, _input: HeldInput): void {}
+
+    fixedUpdate(_deltaTime: number, input: FixedInput): Screen | null {
+        if (input.wasKeyPressed("Enter")) {
             return this._nextScreen;
         }
 
         return null;
     }
-    render(canvasContext: CanvasRenderingContext2D): void {
+
+    render(canvasContext: CanvasRenderingContext2D, _alpha: number): void {
         canvasContext.font = "64px Arial";
         canvasContext.fillStyle = "#89DCEB";
         canvasContext.fillText("Brainfreeze", 80, 80);
