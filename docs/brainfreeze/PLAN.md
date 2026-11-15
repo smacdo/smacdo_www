@@ -75,19 +75,22 @@ permanent Vitest coverage for movement, pushing, completion, undo, and restart.
 Done when the level can be solved, restarted, and undone without browser-dependent
 game rules.
 
-### 3. Complete the Brainfreeze MVP
+### 3. Complete the Brainfreeze MVP — complete
 
 - Multiple hardcoded TypeScript levels and progression through a small `LevelPack` — complete
   2026-09-20, with three levels and focused progression tests.
 - Simple title, gameplay, and level-complete flow. The level-complete prompt and final completion
   state are implemented; the title screen now enters gameplay on Enter.
 - Lightweight `ScreenManager` with replacement — complete 2026-09-20; add push/pop only if needed.
-- Small debug overlay: start with useful values such as frame time, player tile
-  position, canvas dimensions, and tile size. Add grid/coordinate toggles as useful.
+- Small debug overlay — complete 2026-11-15. Backtick toggles average, minimum, and maximum FPS,
+  frame time, render time, and fixed-update time. Richer debug tools remain post-MVP.
 - Primitive rendering remains sufficient.
 
 Done when a player can start, play through multiple levels, undo/restart, and reach
 an understandable completion state.
+
+Completed 2026-11-15 after the full browser smoke checklist passed at narrow and wide viewports,
+in both site themes, with no browser console errors or warnings.
 
 #### Planned screen and modal sequence
 

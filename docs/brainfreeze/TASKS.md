@@ -43,9 +43,10 @@ a feature.
 
 ## Gameplay and integration follow-ups
 
-Browser verification checkpoint, 2026-11-14: the local Zola server was running, but Chrome navigation
-and tab-inspection tools failed repeatedly before the game could be observed. The fixed-step/input
-changes still need a real-browser smoke check. Use the [checklist](README.md#browser-smoke-check).
+Browser verification completed 2026-11-15 in the ChatGPT in-app browser. The full
+[checklist](README.md#browser-smoke-check) passed: title and gameplay flow, movement and input edges,
+undo/restart, debug overlay, completion and advancement, narrow and wide layouts, both site themes,
+and the browser console. No errors, warnings, visual problems, or input problems were found.
 
 - [ ] Make canvas text sharp at its displayed size. `demo.ts` fixes the backing bitmap at
       512x512 while `#game-canvas` stretches to its container, so the browser resamples the

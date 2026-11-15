@@ -28,6 +28,8 @@ Typecheck, lint, formatting, and the esbuild bundle all pass. Automated tests co
 browser-independent rules and level validation, keyboard state, level-pack progression, game-loop
 coordination, screen replacement, the title-to-gameplay transition, gameplay input routing,
 completion overlays, and demo bootstrap.
+The MVP browser checklist passed 2026-11-15 in the ChatGPT in-app browser at narrow and wide
+viewports and in both site themes, with no console errors or warnings.
 See [TASKS.md](TASKS.md).
 
 ## Working on it
