@@ -171,13 +171,21 @@ than attempting every device concern at once.
    constraint. Derive future board extents from level dimensions. Treat CSS size, backing-bitmap
    size, and device-pixel ratio independently; fit arbitrary logical extents into the available
    output without stretching or resetting game state when size or orientation changes. Make the
-   image-smoothing policy explicit.
+   image-smoothing policy explicit. The implementation and automated coverage were completed
+   2026-11-16. Representative browser checks passed for fitting, sharpness, resize state
+   preservation, input, and standard/high-DPI sizing. A media-query watcher, automated coverage, and
+   a targeted Chrome test passed live DPR 2→1→2 changes without CSS resizing, reload, or state loss.
+   This checkpoint is complete. The off-center completion modal found during the check is deferred
+   to the UI next-pass below.
 2. Add one static Brainfreeze sprite atlas and a small image-loading path. Keep atlas regions as
    plain TypeScript data, load the image once, replace board and entity primitives, and leave title
    and modal text alone. Do not build sprite animation machinery yet.
-3. Compare the proven Brainfreeze pieces with Block Breaker's existing sprite and resource code.
+3. Make a UI next-pass over the title, boot, and completion-modal surfaces after static sprites set
+   the new visual baseline. Replace the current hardcoded modal positioning with a more data-driven
+   shape and evaluate a minimal layout helper, without treating this as the final UI system.
+4. Compare the proven Brainfreeze pieces with Block Breaker's existing sprite and resource code.
    Extract only demonstrated overlap; do not merge the games' loops or generalize a 2D engine yet.
-4. Add movement animation after static sprites are working, using the existing fixed-step render
+5. Add movement animation after static sprites are working, using the existing fixed-step render
    interpolation contract and explicit previous/current visual state.
 
 For the display checkpoint, sample narrow and wide layouts, portrait and landscape orientation, and

@@ -22,15 +22,15 @@ export class GameLoop {
     /**  Tracks the amount of time that has passed since the last simulation update. */
     frameAccumulatorSec: number;
 
-    canvasContext: CanvasRenderingContext2D;
+    renderer: FrameRenderer;
     input: Input;
     previousTimestampMs: number | null;
     screenManager: ScreenManager;
     debugMetrics: DebugMetrics;
     debugOverlay: DebugOverlay;
 
-    constructor(canvasContext: CanvasRenderingContext2D, input: Input, initialScreen: Screen) {
-        this.canvasContext = canvasContext;
+    constructor(renderer: FrameRenderer, input: Input, initialScreen: Screen) {
+        this.renderer = renderer;
         this.input = input;
 
         this.fixedTimestepSec = DEFAULT_FIXED_TIMESTEP_SEC;
@@ -106,18 +106,30 @@ export class GameLoop {
 
         // Render the game state.
         const alpha = this.frameAccumulatorSec / this.fixedTimestepSec;
+        let canvasContext;
 
         {
             this.debugMetrics.onGameRenderStart();
-            // TODO: clear the canvas each frame.
-            this.screenManager.render(this.canvasContext, alpha);
+
+            canvasContext = this.renderer.beginFrame();
+
+            if (canvasContext != null) {
+                this.screenManager.render(canvasContext, alpha);
+            }
+
             this.debugMetrics.onGameRenderComplete();
         }
 
         // Render the debug overlay.
-        this.debugOverlay.render(this.canvasContext, this.debugMetrics);
+        if (canvasContext != null) {
+            this.debugOverlay.render(canvasContext, this.debugMetrics);
+        }
 
         // Post frame clean up. Clears per-frame input data, metrics etc.
         requestAnimationFrame((timestamp) => this.frame(timestamp));
     }
+}
+
+interface FrameRenderer {
+    beginFrame(): CanvasRenderingContext2D | null;
 }

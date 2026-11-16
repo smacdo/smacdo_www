@@ -31,6 +31,12 @@ function createCanvasContext(): CanvasRenderingContext2D {
     } as unknown as CanvasRenderingContext2D;
 }
 
+function createRenderer(context: CanvasRenderingContext2D) {
+    return {
+        beginFrame: vi.fn().mockReturnValue(context),
+    };
+}
+
 function tap(...keys: string[]) {
     for (const key of keys) {
         window.dispatchEvent(new KeyboardEvent("keydown", { key }));
@@ -41,6 +47,7 @@ function tap(...keys: string[]) {
 describe("GameLoop", () => {
     let input: Input;
     let context: CanvasRenderingContext2D;
+    let renderer: ReturnType<typeof createRenderer>;
     let screen: ReturnType<typeof createScreen>;
     let loop: GameLoop;
     let requestFrame: ReturnType<typeof vi.fn>;
@@ -58,8 +65,9 @@ describe("GameLoop", () => {
         };
 
         context = createCanvasContext();
+        renderer = createRenderer(context);
         screen = createScreen();
-        loop = new GameLoop(context, input, screen);
+        loop = new GameLoop(renderer, input, screen);
         loop.fixedTimestepSec = FIXED_DT;
         requestFrame = vi.fn().mockReturnValue(1);
         vi.stubGlobal("requestAnimationFrame", requestFrame);
@@ -102,7 +110,7 @@ describe("GameLoop", () => {
     });
 
     it("defaults to 60 Hz simulation with a five-step catch-up budget", () => {
-        loop = new GameLoop(context, input, screen);
+        loop = new GameLoop(renderer, input, screen);
         loop.frame(0);
 
         loop.frame(1_000);
@@ -154,6 +162,10 @@ describe("GameLoop", () => {
     it("publishes input before both consumers on each tick and renders the overlay last", () => {
         const calls: string[] = [];
         loop.frame(0);
+        renderer.beginFrame.mockImplementation(() => {
+            calls.push("begin-frame");
+            return context;
+        });
         const publish = input.beginFixedUpdate.bind(input);
         vi.spyOn(input, "beginFixedUpdate").mockImplementation(() => {
             calls.push("input");
@@ -186,9 +198,23 @@ describe("GameLoop", () => {
             "input",
             "overlay-input",
             "fixed",
+            "begin-frame",
             "render",
             "overlay-render",
         ]);
+    });
+
+    it("continues updating and scheduling frames while rendering is unavailable", () => {
+        renderer.beginFrame.mockReturnValue(null);
+
+        loop.frame(0);
+        loop.frame(STEP_MS * 1.5);
+
+        expect(screen.frameUpdate).toHaveBeenCalledTimes(2);
+        expect(screen.fixedUpdate).toHaveBeenCalledExactlyOnceWith(FIXED_DT, input);
+        expect(renderer.beginFrame).toHaveBeenCalledTimes(2);
+        expect(screen.render).not.toHaveBeenCalled();
+        expect(requestFrame).toHaveBeenCalledTimes(2);
     });
 
     it("clamps variable updates and accumulation while retaining the raw frame interval", () => {

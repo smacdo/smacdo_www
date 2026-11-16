@@ -27,9 +27,12 @@ browser-facing entry point, loop/rendering, and input modules are all TypeScript
 Typecheck, lint, formatting, and the esbuild bundle all pass. Automated tests cover the
 browser-independent rules and level validation, keyboard state, level-pack progression, game-loop
 coordination, screen replacement, the title-to-gameplay transition, gameplay input routing,
-completion overlays, and demo bootstrap.
+completion overlays, logical/CSS/bitmap canvas layout, renderer frame setup, responsive resizing,
+and demo bootstrap.
 The MVP browser checklist passed 2026-11-15 in the ChatGPT in-app browser at narrow and wide
 viewports and in both site themes, with no console errors or warnings.
+The post-MVP display foundation passed responsive layout and live DPR 2→1→2 browser checks on
+2026-11-16 without stretching, reload, state loss, or console errors.
 See [TASKS.md](TASKS.md).
 
 ## Working on it
@@ -85,6 +88,8 @@ documentation before operating it. Use a fresh test tab and preserve existing us
 All paths relative to `src/demos/brainfreeze/`:
 
 - `demo.ts`: entry point — finds the canvas the page template provides, sizes it, starts the game.
+- `canvas_layout.ts`: pure logical-to-CSS and backing-bitmap layout calculation.
+- `canvas_renderer.ts`: owns the Canvas 2D context, resize state, and per-frame logical transform.
 - `game_loop.ts`: frame loop and coordination between input, updates, and rendering.
 - `screen_manager.ts`: active-screen ownership, replacement, update, and rendering delegation.
 - `sokoban_title_screen.ts`: title rendering and Enter transition to gameplay.

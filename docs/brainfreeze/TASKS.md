@@ -48,11 +48,20 @@ Browser verification completed 2026-11-15 in the ChatGPT in-app browser. The ful
 undo/restart, debug overlay, completion and advancement, narrow and wide layouts, both site themes,
 and the browser console. No errors, warnings, visual problems, or input problems were found.
 
-- [ ] Make canvas text sharp at its displayed size. `demo.ts` fixes the backing bitmap at
-      512x512 while `#game-canvas` stretches to its container, so the browser resamples the
-      title and modal text. Size the backing bitmap for the displayed CSS size and device pixel
-      ratio while preserving 512x512 logical drawing coordinates; check narrow/wide layouts
-      and high-DPI screens.
+- [x] Make canvas output sharp at its displayed size. Implemented and verified 2026-11-16:
+      `CanvasRenderer` now keeps 512x512 logical drawing coordinates while sizing the backing
+      bitmap from the displayed CSS size and device-pixel ratio. Pure layout, renderer, loop, and
+      DOM-resize tests pass. Browser checks passed for initial standard/high-DPI sizing, sharpness,
+      narrow/wide fitting, resize state preservation, input, and console output. A DPR media-query
+      watcher resyncs the renderer when DPR changes without a CSS resize; automated coverage and a
+      targeted Chrome test both passed repeated DPR 2→1→2 changes without reload or state loss.
+- [ ] During the UI next-pass after static sprites, replace the current hardcoded completion-modal
+      layout as part of a broader title, boot, and modal cleanup. Prefer a small data-driven UI shape
+      and evaluate whether a minimal layout helper is justified; this is not the final UI pass.
+      Browser verification on 2026-11-16 found the current `x=40`, `width=450` panel centered 9
+      logical pixels too far right (about 7 CSS pixels in portrait and 13 in landscape), while
+      `y=30` leaves it near the top. The issue is intentionally deferred rather than part of the
+      display-foundation checkpoint.
 - [x] Convert the demo to TypeScript progressively, one file at a time. Completed 2026-09-19;
       all Brainfreeze source modules are now TypeScript.
 
@@ -70,9 +79,10 @@ and the browser console. No errors, warnings, visual problems, or input problems
       similar records from being mixed accidentally and survive `structuredClone()`, unlike custom
       class prototypes. Update level definitions and test fixtures to provide the corresponding
       `kind` values. Completed 2026-09-20.
-- [ ] Decide how Input listeners are disposed when a game is unmounted/recreated. Now
-      live rather than hypothetical: the demo runs inside a multi-page site. Current
-      listeners are attached to `window` at construction and live for the page lifetime.
+- [ ] Add an explicit mount/unmount lifecycle if demos can be recreated without a full page load,
+      such as after a future client-side site rewrite. Dispose `Input` window listeners,
+      `ResizeObserver`, DPR media-query listeners, and the animation-frame loop together. The
+      current multi-page site gives each demo the page lifetime, so this remains low priority.
 - [x] Recheck restart followed by undo after the history-reset fix. Independently verified
       2026-09-13 by exercising the rules headlessly after the migration: restart resets the
       player and a following undo returns false, so the snapshot history is genuinely cleared.
