@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { FixedInput } from "./input.ts";
 import { ScreenManager, type Screen } from "./screen_manager.ts";
+import { sokobanAtlasFixture } from "./sokoban_atlas.fixture.ts";
 import { SokobanTitleScreen } from "./sokoban_title_screen.ts";
 
 function createInput(...pressedKeys: string[]): FixedInput {
@@ -19,7 +20,7 @@ describe("SokobanTitleScreen", () => {
             fixedUpdate: vi.fn<Screen["fixedUpdate"]>().mockReturnValue(null),
             render: vi.fn<Screen["render"]>(),
         } satisfies Screen;
-        const titleScreen = new SokobanTitleScreen(gameScreen);
+        const titleScreen = new SokobanTitleScreen(gameScreen, sokobanAtlasFixture);
         const manager = new ScreenManager(titleScreen);
         const context = { fillText: vi.fn() } as unknown as CanvasRenderingContext2D;
 
@@ -45,7 +46,7 @@ describe("SokobanTitleScreen", () => {
             fixedUpdate: vi.fn().mockReturnValue(null),
             render: vi.fn(),
         };
-        const titleScreen = new SokobanTitleScreen(gameScreen);
+        const titleScreen = new SokobanTitleScreen(gameScreen, sokobanAtlasFixture);
         const input = createInput();
         input.isKeyDown = () => true;
 

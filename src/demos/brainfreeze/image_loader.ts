@@ -1,4 +1,6 @@
 export function loadImage(url: string): Promise<HTMLImageElement> {
+    console.debug(`loadImage requested for ${url}`);
+
     return new Promise((resolve, reject) => {
         const image = new Image();
 
@@ -11,6 +13,8 @@ export function loadImage(url: string): Promise<HTMLImageElement> {
         image.addEventListener(
             "load",
             () => {
+                console.debug(`loadImage succeeded for ${url}`);
+
                 abortController.abort();
                 resolve(image);
             },

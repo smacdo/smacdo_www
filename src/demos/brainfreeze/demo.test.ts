@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { sokobanAtlasFixture } from "./sokoban_atlas.fixture.ts";
+import type { loadTextureAtlas, TextureAtlas } from "./texture_atlas.ts";
+
+const { loadAtlas } = vi.hoisted(() => ({ loadAtlas: vi.fn<typeof loadTextureAtlas>() }));
+vi.mock("./texture_atlas.ts", () => ({ loadTextureAtlas: loadAtlas }));
 
 function createMediaQueryList(media: string) {
     return {
@@ -27,21 +33,97 @@ function getChangeListener(mediaQueryList: ReturnType<typeof createMediaQueryLis
     return listener;
 }
 
+function stubBrowser() {
+    const canvas = document.createElement("canvas");
+    canvas.id = "game-canvas";
+    document.body.append(canvas);
+
+    const observe = vi.fn();
+    const resizeCallbacks: ResizeObserverCallback[] = [];
+    class ResizeObserverStub {
+        constructor(callback: ResizeObserverCallback) {
+            resizeCallbacks.push(callback);
+        }
+
+        observe = observe;
+        unobserve = vi.fn();
+        disconnect = vi.fn();
+    }
+    vi.stubGlobal("ResizeObserver", ResizeObserverStub);
+
+    const mediaQueryLists: ReturnType<typeof createMediaQueryList>[] = [];
+    const matchMedia = vi.fn((query: string) => {
+        const mediaQueryList = createMediaQueryList(query);
+        mediaQueryLists.push(mediaQueryList);
+        return mediaQueryList;
+    });
+    vi.stubGlobal("matchMedia", matchMedia);
+
+    const context = {} as CanvasRenderingContext2D;
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context);
+    const requestFrame = vi.fn().mockReturnValue(1);
+    vi.stubGlobal("requestAnimationFrame", requestFrame);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+
+    return { canvas, observe, resizeCallbacks, matchMedia, mediaQueryLists, requestFrame };
+}
+
+beforeEach(() => {
+    vi.spyOn(window, "addEventListener");
+});
+
 afterEach(() => {
+    for (const [type, listener, options] of vi.mocked(window.addEventListener).mock.calls) {
+        if (type === "keydown" || type === "keyup" || type === "blur") {
+            window.removeEventListener(type, listener, options);
+        }
+    }
     document.body.replaceChildren();
+    loadAtlas.mockReset();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     vi.resetModules();
 });
 
 describe("Brainfreeze demo bootstrap", () => {
-    it("tracks initial, CSS-size, and device-pixel-ratio changes", async () => {
-        document.body.innerHTML = '<canvas id="game-canvas"></canvas>';
-        const canvas = document.querySelector<HTMLCanvasElement>("#game-canvas");
-        if (canvas == null) {
-            throw new Error("test canvas was not created");
-        }
+    it("schedules the first frame only after the atlas is ready", async () => {
+        const { requestFrame } = stubBrowser();
+        let finishLoading!: (atlas: TextureAtlas) => void;
+        const pendingAtlas = new Promise<TextureAtlas>((resolve) => {
+            finishLoading = resolve;
+        });
+        loadAtlas.mockReturnValueOnce(pendingAtlas);
 
+        await import("./demo.js");
+
+        expect(loadAtlas).toHaveBeenCalledExactlyOnceWith("/img/sokoban_atlas.json");
+        expect(requestFrame).not.toHaveBeenCalled();
+
+        finishLoading(sokobanAtlasFixture);
+
+        await vi.waitFor(() => {
+            expect(requestFrame).toHaveBeenCalledExactlyOnceWith(expect.any(Function));
+        });
+    });
+
+    it("reports atlas load failure without starting the game loop", async () => {
+        const { requestFrame } = stubBrowser();
+        const failure = new Error("atlas unavailable");
+        loadAtlas.mockRejectedValueOnce(failure);
+        const reportError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+        await import("./demo.js");
+
+        await vi.waitFor(() => {
+            expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(String), failure);
+        });
+        expect(requestFrame).not.toHaveBeenCalled();
+    });
+
+    it("tracks initial, CSS-size, and device-pixel-ratio changes", async () => {
+        const { canvas, observe, resizeCallbacks, matchMedia, mediaQueryLists, requestFrame } =
+            stubBrowser();
+        loadAtlas.mockResolvedValueOnce(sokobanAtlasFixture);
         let cssWidth = 444;
         let cssHeight = 654;
         let devicePixelRatio = 2;
@@ -54,41 +136,14 @@ describe("Brainfreeze demo bootstrap", () => {
         );
         vi.spyOn(window, "devicePixelRatio", "get").mockImplementation(() => devicePixelRatio);
 
-        const observe = vi.fn();
-        const resizeCallbacks: ResizeObserverCallback[] = [];
-        class ResizeObserverStub {
-            constructor(callback: ResizeObserverCallback) {
-                resizeCallbacks.push(callback);
-            }
-
-            observe = observe;
-            unobserve = vi.fn();
-            disconnect = vi.fn();
-        }
-        vi.stubGlobal("ResizeObserver", ResizeObserverStub);
-
-        const mediaQueryLists: ReturnType<typeof createMediaQueryList>[] = [];
-        const matchMedia = vi.fn((query: string) => {
-            const mediaQueryList = createMediaQueryList(query);
-            mediaQueryLists.push(mediaQueryList);
-            return mediaQueryList;
-        });
-        vi.stubGlobal("matchMedia", matchMedia);
-
-        const context = {} as CanvasRenderingContext2D;
-        vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context);
-        const requestFrame = vi.fn().mockReturnValue(1);
-        vi.stubGlobal("requestAnimationFrame", requestFrame);
-        vi.spyOn(console, "log").mockImplementation(() => {});
-
         await import("./demo.js");
+        await vi.waitFor(() => expect(requestFrame).toHaveBeenCalledOnce());
 
         expect(canvas.width).toBe(888);
         expect(canvas.height).toBe(1308);
         expect(getBoundingClientRect).toHaveBeenCalledOnce();
         expect(observe).toHaveBeenCalledExactlyOnceWith(canvas);
         expect(matchMedia).toHaveBeenCalledExactlyOnceWith("(resolution: 2dppx)");
-        expect(requestFrame).toHaveBeenCalledOnce();
 
         // A CSS-box resize updates the bitmap but does not replace the DPR watcher.
         cssWidth = 640;

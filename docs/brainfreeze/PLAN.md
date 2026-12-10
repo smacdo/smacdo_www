@@ -180,6 +180,10 @@ than attempting every device concern at once.
 2. Add one static Brainfreeze sprite atlas and a small image-loading path. Keep atlas regions as
    plain TypeScript data, load the image once, replace board and entity primitives, and leave title
    and modal text alone. Do not build sprite animation machinery yet.
+   In progress as of 2026-11-28. The Brainfreeze screen factory preloads the atlas before the loop
+   starts, and gameplay draws terrain and entities from it. The bundle and `npm run check` pass,
+   with coverage for startup success and failure, atlas crops, and sprite placement. Distinguishing
+   crates on goals and completing the browser smoke check remain open.
 3. Make a UI next-pass over the title, boot, and completion-modal surfaces after static sprites set
    the new visual baseline. Replace the current hardcoded modal positioning with a more data-driven
    shape and evaluate a minimal layout helper, without treating this as the final UI system.

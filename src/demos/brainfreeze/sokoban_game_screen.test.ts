@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FixedInput } from "./input.ts";
 import type { Level } from "./level.ts";
 import { LevelPack } from "./level_pack.ts";
-import { SokobanGame } from "./sokoban_game.ts";
+import { sokobanAtlasFixture } from "./sokoban_atlas.fixture.ts";
+import { SokobanGame, TILE_WALL } from "./sokoban_game.ts";
 import { SokobanGameScreen } from "./sokoban_game_screen.ts";
 import { Grid } from "./grid.ts";
 
@@ -14,6 +15,10 @@ function createLevel(row = 1): Level {
         boxes: [{ kind: "box", x: 2, y: row }],
         goals: [{ kind: "goal", x: 3, y: row }],
     };
+}
+
+function createGameScreen(levelPack: LevelPack): SokobanGameScreen {
+    return new SokobanGameScreen(levelPack, sokobanAtlasFixture);
 }
 
 function createInput(...pressedKeys: string[]): FixedInput {
@@ -28,6 +33,7 @@ function createInput(...pressedKeys: string[]): FixedInput {
 
 function createCanvasContext(): CanvasRenderingContext2D {
     return {
+        drawImage: vi.fn(),
         fillStyle: "",
         strokeStyle: "",
         lineWidth: 0,
@@ -54,7 +60,7 @@ describe("SokobanGameScreen.fixedUpdate", () => {
         { key: "d", expectedDx: 1, expectedDy: 0 },
     ])("maps $key to its movement direction", ({ key, expectedDx, expectedDy }) => {
         const move = vi.spyOn(SokobanGame.prototype, "move").mockReturnValue(true);
-        const screen = new SokobanGameScreen(new LevelPack([createLevel()]));
+        const screen = createGameScreen(new LevelPack([createLevel()]));
 
         screen.fixedUpdate(0, createInput(key));
 
@@ -65,7 +71,7 @@ describe("SokobanGameScreen.fixedUpdate", () => {
     it("maps r to restart", () => {
         const restart = vi.spyOn(SokobanGame.prototype, "restart");
         const move = vi.spyOn(SokobanGame.prototype, "move");
-        const screen = new SokobanGameScreen(new LevelPack([createLevel()]));
+        const screen = createGameScreen(new LevelPack([createLevel()]));
 
         screen.fixedUpdate(0, createInput("r"));
 
@@ -76,7 +82,7 @@ describe("SokobanGameScreen.fixedUpdate", () => {
     it("maps z to undo", () => {
         const undo = vi.spyOn(SokobanGame.prototype, "undo");
         const move = vi.spyOn(SokobanGame.prototype, "move");
-        const screen = new SokobanGameScreen(new LevelPack([createLevel()]));
+        const screen = createGameScreen(new LevelPack([createLevel()]));
 
         screen.fixedUpdate(0, createInput("z"));
 
@@ -88,7 +94,7 @@ describe("SokobanGameScreen.fixedUpdate", () => {
         const restart = vi.spyOn(SokobanGame.prototype, "restart");
         const undo = vi.spyOn(SokobanGame.prototype, "undo");
         const move = vi.spyOn(SokobanGame.prototype, "move");
-        const screen = new SokobanGameScreen(new LevelPack([createLevel()]));
+        const screen = createGameScreen(new LevelPack([createLevel()]));
 
         screen.fixedUpdate(0, createInput("r", "z", "w"));
 
@@ -100,7 +106,7 @@ describe("SokobanGameScreen.fixedUpdate", () => {
     it("does not advance before the current level is complete", () => {
         const firstLevel = createLevel();
         const levelPack = new LevelPack([firstLevel, createLevel(2)]);
-        const screen = new SokobanGameScreen(levelPack);
+        const screen = createGameScreen(levelPack);
 
         screen.fixedUpdate(0, createInput("Enter"));
 
@@ -110,7 +116,7 @@ describe("SokobanGameScreen.fixedUpdate", () => {
     it("advances from a completed level and starts the next level", () => {
         const secondLevel = createLevel(2);
         const levelPack = new LevelPack([createLevel(), secondLevel]);
-        const screen = new SokobanGameScreen(levelPack);
+        const screen = createGameScreen(levelPack);
 
         completeLevel(screen);
         screen.fixedUpdate(0, createInput("Enter"));
@@ -119,14 +125,24 @@ describe("SokobanGameScreen.fixedUpdate", () => {
         screen.render(context, 0.5);
 
         expect(levelPack.currentLevel).toBe(secondLevel);
-        expect(context.fillRect).toHaveBeenCalledWith(68, 132, 56, 56);
+        expect(context.drawImage).toHaveBeenCalledWith(
+            sokobanAtlasFixture.image,
+            224,
+            8,
+            42,
+            50,
+            75,
+            135,
+            42,
+            50,
+        );
         expect(context.fillText).not.toHaveBeenCalled();
     });
 
     it("does not advance past the final completed level", () => {
         const onlyLevel = createLevel();
         const levelPack = new LevelPack([onlyLevel]);
-        const screen = new SokobanGameScreen(levelPack);
+        const screen = createGameScreen(levelPack);
 
         completeLevel(screen);
         screen.fixedUpdate(0, createInput("Enter"));
@@ -136,7 +152,7 @@ describe("SokobanGameScreen.fixedUpdate", () => {
 
     it.each(["w", "s", "a", "d"])("blocks %s movement while a modal is active", (key) => {
         const move = vi.spyOn(SokobanGame.prototype, "move");
-        const screen = new SokobanGameScreen(new LevelPack([createLevel(), createLevel(2)]));
+        const screen = createGameScreen(new LevelPack([createLevel(), createLevel(2)]));
         completeLevel(screen);
         move.mockClear();
 
@@ -147,7 +163,7 @@ describe("SokobanGameScreen.fixedUpdate", () => {
 
     it("allows restart from a completion modal and dismisses it", () => {
         const restart = vi.spyOn(SokobanGame.prototype, "restart");
-        const screen = new SokobanGameScreen(new LevelPack([createLevel(), createLevel(2)]));
+        const screen = createGameScreen(new LevelPack([createLevel(), createLevel(2)]));
         completeLevel(screen);
 
         screen.fixedUpdate(0, createInput("r"));
@@ -160,7 +176,7 @@ describe("SokobanGameScreen.fixedUpdate", () => {
 
     it("allows undo from the final completion modal and dismisses it", () => {
         const undo = vi.spyOn(SokobanGame.prototype, "undo");
-        const screen = new SokobanGameScreen(new LevelPack([createLevel()]));
+        const screen = createGameScreen(new LevelPack([createLevel()]));
         completeLevel(screen);
 
         screen.fixedUpdate(0, createInput("z"));
@@ -174,7 +190,7 @@ describe("SokobanGameScreen.fixedUpdate", () => {
     it("does not advance when restart and Enter are pressed together on a completion modal", () => {
         const firstLevel = createLevel();
         const levelPack = new LevelPack([firstLevel, createLevel(2)]);
-        const screen = new SokobanGameScreen(levelPack);
+        const screen = createGameScreen(levelPack);
         completeLevel(screen);
 
         screen.fixedUpdate(0, createInput("r", "Enter"));
@@ -183,14 +199,14 @@ describe("SokobanGameScreen.fixedUpdate", () => {
     });
 
     it("returns no screen transition while gameplay remains active", () => {
-        const screen = new SokobanGameScreen(new LevelPack([createLevel()]));
+        const screen = createGameScreen(new LevelPack([createLevel()]));
 
         expect(screen.fixedUpdate(0, createInput())).toBeNull();
     });
 
     it("does not move from held input without a press edge", () => {
         const move = vi.spyOn(SokobanGame.prototype, "move");
-        const screen = new SokobanGameScreen(new LevelPack([createLevel()]));
+        const screen = createGameScreen(new LevelPack([createLevel()]));
         const input = createInput();
         input.isKeyDown = (key) => key === "d";
 
@@ -202,7 +218,7 @@ describe("SokobanGameScreen.fixedUpdate", () => {
 
     it("chooses one movement when several direction presses arrive in a tick", () => {
         const move = vi.spyOn(SokobanGame.prototype, "move").mockReturnValue(true);
-        const screen = new SokobanGameScreen(new LevelPack([createLevel()]));
+        const screen = createGameScreen(new LevelPack([createLevel()]));
 
         screen.fixedUpdate(1 / 60, createInput("w", "d"));
 
@@ -212,7 +228,7 @@ describe("SokobanGameScreen.fixedUpdate", () => {
     it("does not accept the completion modal in the same tick as the winning move", () => {
         const firstLevel = createLevel();
         const pack = new LevelPack([firstLevel, createLevel(2)]);
-        const screen = new SokobanGameScreen(pack);
+        const screen = createGameScreen(pack);
         const context = createCanvasContext();
 
         screen.fixedUpdate(1 / 60, createInput("d", "Enter"));
@@ -225,7 +241,7 @@ describe("SokobanGameScreen.fixedUpdate", () => {
     it("accepts the completion modal even when a direction is pressed too", () => {
         const secondLevel = createLevel(2);
         const pack = new LevelPack([createLevel(), secondLevel]);
-        const screen = new SokobanGameScreen(pack);
+        const screen = createGameScreen(pack);
         completeLevel(screen);
         const move = vi.spyOn(SokobanGame.prototype, "move");
 
@@ -237,9 +253,40 @@ describe("SokobanGameScreen.fixedUpdate", () => {
 });
 
 describe("SokobanGameScreen.render", () => {
+    it("draws wall and floor tiles with their atlas crops", () => {
+        const level = createLevel();
+        level.tiles.set(0, 0, TILE_WALL);
+        const screen = createGameScreen(new LevelPack([level]));
+        const context = createCanvasContext();
+        const { image } = sokobanAtlasFixture;
+
+        screen.render(context, 0.5);
+
+        expect(context.drawImage).toHaveBeenCalledWith(image, 0, 0, 64, 64, 0, 0, 64, 64);
+        expect(context.drawImage).toHaveBeenCalledWith(image, 64, 0, 64, 64, 64, 0, 64, 64);
+    });
+
+    it("centers goal, crate, and player sprites over their board tiles", () => {
+        const level = createLevel();
+        const screen = createGameScreen(new LevelPack([level]));
+        const context = createCanvasContext();
+        const { image } = sokobanAtlasFixture;
+
+        screen.render(context, 0.5);
+
+        const drawsAfterTerrain = vi.mocked(context.drawImage).mock.calls.slice(level.tiles.length);
+        expect(drawsAfterTerrain).toEqual(
+            expect.arrayContaining([
+                [image, 128, 8, 20, 16, 214, 88, 20, 16], // Goal at (3, 1)
+                [image, 152, 0, 64, 64, 128, 64, 64, 64], // Crate at (2, 1)
+                [image, 224, 8, 42, 50, 75, 71, 42, 50], // Player at (1, 1)
+            ]),
+        );
+    });
+
     it("draws the final completion message when the last level is solved", () => {
         const context = createCanvasContext();
-        const screen = new SokobanGameScreen(new LevelPack([createLevel()]));
+        const screen = createGameScreen(new LevelPack([createLevel()]));
         completeLevel(screen);
 
         screen.render(context, 0.5);
@@ -250,7 +297,7 @@ describe("SokobanGameScreen.render", () => {
 
     it("draws the next-level prompt when a non-final level is solved", () => {
         const context = createCanvasContext();
-        const screen = new SokobanGameScreen(new LevelPack([createLevel(), createLevel(2)]));
+        const screen = createGameScreen(new LevelPack([createLevel(), createLevel(2)]));
         completeLevel(screen);
 
         screen.render(context, 0.5);
@@ -267,7 +314,7 @@ describe("SokobanGameScreen.render", () => {
 
     it("does not draw a completion message before the level is solved", () => {
         const context = createCanvasContext();
-        const screen = new SokobanGameScreen(new LevelPack([createLevel()]));
+        const screen = createGameScreen(new LevelPack([createLevel()]));
 
         screen.render(context, 0.5);
 

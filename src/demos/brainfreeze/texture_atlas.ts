@@ -57,6 +57,8 @@ export type TextureAtlas = {
  * @returns The texture atlas definition and associated texture image.
  */
 export async function loadTextureAtlas(metadataUrl: string): Promise<TextureAtlas> {
+    console.debug(`loadTextureAtlas requested for ${metadataUrl}`);
+
     const response = await fetch(metadataUrl);
 
     if (!response.ok) {
@@ -76,6 +78,8 @@ export async function loadTextureAtlas(metadataUrl: string): Promise<TextureAtla
     if (image.naturalHeight != definition.image_size.h) {
         throw new Error("texture atlas height and image height must be the same");
     }
+
+    console.debug(`loadTextureAtlas succeeded for ${metadataUrl}`);
 
     return {
         definition,

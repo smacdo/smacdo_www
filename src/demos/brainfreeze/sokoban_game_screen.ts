@@ -2,6 +2,7 @@ import { FixedInput, HeldInput } from "./input.ts";
 import { LevelPack } from "./level_pack.ts";
 import { Screen } from "./screen_manager.ts";
 import { TILE_WALL, SokobanGame } from "./sokoban_game.ts";
+import { TextureAtlas } from "./texture_atlas.ts";
 
 type GameModal = { kind: "level-complete" } | { kind: "pack-complete" };
 
@@ -9,11 +10,13 @@ export class SokobanGameScreen implements Screen {
     private _levelPack: LevelPack;
     private _game: SokobanGame;
     private _activeModal: GameModal | null;
+    private _textureAtlas: TextureAtlas;
 
-    constructor(levelPack: LevelPack) {
+    constructor(levelPack: LevelPack, textureAtlas: TextureAtlas) {
         this._levelPack = levelPack;
         this._game = new SokobanGame(this._levelPack.currentLevel);
         this._activeModal = null;
+        this._textureAtlas = textureAtlas;
     }
 
     frameUpdate(_deltaTime: number, _input: HeldInput): void {}
@@ -67,16 +70,14 @@ export class SokobanGameScreen implements Screen {
     }
 
     render(canvasContext: CanvasRenderingContext2D, _alpha: number): void {
-        //const canvas = canvasContext.canvas;
+        // Grab tilemap regions TODO pick different suffix than sprite.
+        const wallSprite = this._textureAtlas.definition.regions["wall_gray_brick"];
+        const groundSprite = this._textureAtlas.definition.regions["floor_dark"];
+        const goalSprite = this._textureAtlas.definition.regions["marker_green"];
+        const boxSprite = this._textureAtlas.definition.regions["crate_brown_with_base"];
+        const playerSprite = this._textureAtlas.definition.regions["player_front_frame_1"];
 
         // Style configuration.
-        const WALL_COLOR = "white";
-        const FLOOR_COLOR = "gray";
-        const PLAYER_COLOR = "yellow";
-        const BOX_COLOR = "brown";
-        const GOAL_EMPTY_COLOR = "red";
-        const GOAL_FULL_COLOR = "pink";
-
         const MESSAGE_BG_COLOR = "yellow";
         const MESSAGE_FG_COLOR = "black";
 
@@ -84,7 +85,7 @@ export class SokobanGameScreen implements Screen {
         const tileWidth = 64;
         const tileHeight = 64;
 
-        const drawTileBorders = true;
+        const drawTileBorders = false;
 
         if (drawTileBorders) {
             canvasContext.strokeStyle = "black";
@@ -98,9 +99,19 @@ export class SokobanGameScreen implements Screen {
         for (let y = 0; y < rowCount; y++) {
             for (let x = 0; x < colCount; x++) {
                 const tile = this._game.tiles.get(x, y);
-                canvasContext.fillStyle = tile === TILE_WALL ? WALL_COLOR : FLOOR_COLOR;
+                const sprite = tile === TILE_WALL ? wallSprite : groundSprite;
 
-                canvasContext.fillRect(x * tileWidth, y * tileHeight, tileWidth, tileHeight);
+                canvasContext.drawImage(
+                    this._textureAtlas.image,
+                    sprite.x,
+                    sprite.y,
+                    sprite.w,
+                    sprite.h,
+                    x * tileWidth,
+                    y * tileHeight,
+                    tileWidth,
+                    tileHeight,
+                );
             }
         }
 
@@ -113,11 +124,6 @@ export class SokobanGameScreen implements Screen {
         }
 
         // Draw goals.
-        const goalWidth = 56;
-        const goalHeight = 56;
-        const goalOffsetX = (tileWidth - goalWidth) / 2;
-        const goalOffsetY = (tileHeight - goalHeight) / 2;
-
         const goals = this._game.goals;
         const goalCount = goals.length;
 
@@ -125,23 +131,20 @@ export class SokobanGameScreen implements Screen {
             const goalX = goals[i].x;
             const goalY = goals[i].y;
 
-            canvasContext.fillStyle = this._game.isBoxAt(goalX, goalY)
-                ? GOAL_FULL_COLOR
-                : GOAL_EMPTY_COLOR;
-            canvasContext.fillRect(
-                goalX * tileWidth + goalOffsetX,
-                goalY * tileHeight + goalOffsetY,
-                goalWidth,
-                goalHeight,
+            canvasContext.drawImage(
+                this._textureAtlas.image,
+                goalSprite.x,
+                goalSprite.y,
+                goalSprite.w,
+                goalSprite.h,
+                goalX * tileWidth + (tileWidth - goalSprite.w) / 2,
+                goalY * tileHeight + (tileHeight - goalSprite.h) / 2,
+                goalSprite.w,
+                goalSprite.h,
             );
         }
 
         // Draw boxes.
-        const boxWidth = 32;
-        const boxHeight = 32;
-        const boxOffsetX = (tileWidth - boxWidth) / 2;
-        const boxOffsetY = (tileHeight - boxHeight) / 2;
-
         const boxes = this._game.boxes;
         const boxCount = boxes.length;
 
@@ -149,26 +152,32 @@ export class SokobanGameScreen implements Screen {
             const boxX = boxes[i].x;
             const boxY = boxes[i].y;
 
-            canvasContext.fillStyle = BOX_COLOR;
-            canvasContext.fillRect(
-                boxX * tileWidth + boxOffsetX,
-                boxY * tileHeight + boxOffsetY,
-                boxWidth,
-                boxHeight,
+            canvasContext.drawImage(
+                this._textureAtlas.image,
+                boxSprite.x,
+                boxSprite.y,
+                boxSprite.w,
+                boxSprite.h,
+                boxX * tileWidth + (tileWidth - boxSprite.w) / 2,
+                boxY * tileHeight + (tileHeight - boxSprite.h) / 2,
+                boxSprite.w,
+                boxSprite.h,
             );
         }
 
         // Draw the player.
         const player = this._game.player;
-        const playerX = player.x;
-        const playerY = player.y;
 
-        canvasContext.fillStyle = PLAYER_COLOR;
-        canvasContext.fillRect(
-            playerX * tileWidth + goalOffsetX,
-            playerY * tileHeight + goalOffsetY,
-            goalWidth,
-            goalHeight,
+        canvasContext.drawImage(
+            this._textureAtlas.image,
+            playerSprite.x,
+            playerSprite.y,
+            playerSprite.w,
+            playerSprite.h,
+            player.x * tileWidth + (tileWidth - playerSprite.w) / 2,
+            player.y * tileHeight + (tileHeight - playerSprite.h) / 2,
+            playerSprite.w,
+            playerSprite.h,
         );
 
         // Check if there is a modal dialog to show to the user.

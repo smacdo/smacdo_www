@@ -1,11 +1,14 @@
 import { FixedInput, HeldInput } from "./input.ts";
 import { Screen } from "./screen_manager.ts";
+import { TextureAtlas } from "./texture_atlas.ts";
 
 export class SokobanTitleScreen implements Screen {
     private _nextScreen: Screen;
+    private _textureAtlas: TextureAtlas;
 
-    constructor(nextScreen: Screen) {
+    constructor(nextScreen: Screen, textureAtlas: TextureAtlas) {
         this._nextScreen = nextScreen;
+        this._textureAtlas = textureAtlas;
     }
 
     frameUpdate(_deltaTime: number, _input: HeldInput): void {}

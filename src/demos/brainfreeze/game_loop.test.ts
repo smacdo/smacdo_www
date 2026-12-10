@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GameLoop } from "./game_loop.ts";
 import { Input } from "./input.ts";
 import type { Screen } from "./screen_manager.ts";
+import { sokobanAtlasFixture } from "./sokoban_atlas.fixture.ts";
 import { SokobanTitleScreen } from "./sokoban_title_screen.ts";
 import { SokobanGameScreen } from "./sokoban_game_screen.ts";
 import { SokobanGame } from "./sokoban_game.ts";
@@ -25,6 +26,7 @@ function createScreen(nextScreen: Screen | null = null) {
 
 function createCanvasContext(): CanvasRenderingContext2D {
     return {
+        drawImage: vi.fn(),
         fillRect: vi.fn(),
         strokeRect: vi.fn(),
         fillText: vi.fn(),
@@ -282,7 +284,7 @@ describe("GameLoop", () => {
             receivedEnter.push(snapshot.wasKeyPressed("Enter"));
             return null;
         });
-        loop.screenManager.replace(new SokobanTitleScreen(screen));
+        loop.screenManager.replace(new SokobanTitleScreen(screen, sokobanAtlasFixture));
         loop.frame(0);
         tap("Enter");
 
@@ -307,6 +309,7 @@ describe("GameLoop", () => {
                     goals: [{ kind: "goal", x: 3, y: 1 }],
                 },
             ]),
+            sokobanAtlasFixture,
         );
         loop.screenManager.replace(game);
         loop.frame(0);

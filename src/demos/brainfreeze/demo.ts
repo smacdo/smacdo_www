@@ -1,15 +1,12 @@
 import { GameLoop } from "./game_loop.ts";
 import { Input } from "./input.ts";
-import { LevelPack } from "./level_pack.ts";
-import { SokobanGameScreen } from "./sokoban_game_screen.ts";
 
-import LEVEL1 from "./levels/level1.ts";
-import LEVEL2 from "./levels/level2.ts";
-import LEVEL3 from "./levels/level3.ts";
-import { SokobanTitleScreen } from "./sokoban_title_screen.ts";
 import { CanvasRenderer } from "./canvas_renderer.ts";
+import { createBrainFreezeTitleScreen } from "./brainfreeze.ts";
 
 const canvas = document.querySelector("#game-canvas");
+
+console.log("hello world");
 
 // TODO: Consider writing out error text so the viewer knows something broke without having to go to
 //       the developer console.
@@ -70,10 +67,13 @@ function handleDevicePixelRatioChange() {
 installDevicePixelRatioWatcher();
 
 // Start the game loop!
-const gameLoop = new GameLoop(
-    renderer,
-    new Input(),
-    new SokobanTitleScreen(new SokobanGameScreen(new LevelPack([LEVEL1, LEVEL2, LEVEL3]))),
-);
+async function startGameLoop() {
+    const gameLoop = new GameLoop(renderer, new Input(), await createBrainFreezeTitleScreen());
+    gameLoop.start();
+}
 
-gameLoop.start();
+startGameLoop().catch((reason: unknown) => {
+    // TODO: consider catching uncaught exceptions and writing them to the screen somewhere at least in some form of "development" mode?
+    // (maybe like a div element or something, this could help when I try testing things w/out the development window esp with mobile)
+    console.error("an uncaught exception was thrown by the game", reason);
+});
