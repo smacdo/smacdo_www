@@ -77,7 +77,9 @@ export class SokobanGameScreen implements Screen {
         const wallSprite = this._textureAtlas.definition.regions["wall_gray_brick"];
         const groundSprite = this._textureAtlas.definition.regions["floor_dark"];
         const goalSprite = this._textureAtlas.definition.regions["marker_green"];
-        const boxSprite = this._textureAtlas.definition.regions["crate_brown_with_base"];
+        const boxNoGoalSprite = this._textureAtlas.definition.regions["crate_brown_with_base"];
+        const boxOnGoalSprite =
+            this._textureAtlas.definition.regions["crate_brown_outlined_with_base"];
         const playerSprite = this._textureAtlas.definition.regions["player_front_frame_1"];
 
         // Style configuration.
@@ -154,6 +156,9 @@ export class SokobanGameScreen implements Screen {
         for (let i = 0; i < boxCount; i++) {
             const boxX = boxes[i].x;
             const boxY = boxes[i].y;
+            const isOnGoal = goals.findIndex((goal) => goal.x == boxX && goal.y == boxY) != -1;
+
+            const boxSprite = isOnGoal ? boxOnGoalSprite : boxNoGoalSprite;
 
             canvasContext.drawImage(
                 this._textureAtlas.image,

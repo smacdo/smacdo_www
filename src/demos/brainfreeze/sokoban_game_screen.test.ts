@@ -285,6 +285,23 @@ describe("SokobanGameScreen.render", () => {
         );
     });
 
+    it("uses the outlined crate on a goal and restores the regular crate after undo", () => {
+        const screen = createGameScreen(new LevelPack([createLevel()]));
+        const context = createCanvasContext();
+        const { image } = sokobanAtlasFixture;
+        completeLevel(screen);
+
+        screen.render(context, 0.5);
+
+        expect(context.drawImage).toHaveBeenCalledWith(image, 288, 0, 64, 64, 192, 64, 64, 64);
+
+        vi.mocked(context.drawImage).mockClear();
+        screen.fixedUpdate(0, createInput("z"));
+        screen.render(context, 0.5);
+
+        expect(context.drawImage).toHaveBeenCalledWith(image, 152, 0, 64, 64, 128, 64, 64, 64);
+    });
+
     it("draws the final completion message when the last level is solved", () => {
         const context = createCanvasContext();
         const screen = createGameScreen(new LevelPack([createLevel()]));

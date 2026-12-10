@@ -7,7 +7,7 @@ export const sokobanAtlasFixture: TextureAtlas = {
         format_version: 1,
         id: "test_sokoban",
         image: "test_sokoban.png",
-        image_size: { w: 288, h: 64 },
+        image_size: { w: 352, h: 64 },
         author: null,
         license: null,
         license_url: null,
@@ -18,6 +18,7 @@ export const sokobanAtlasFixture: TextureAtlas = {
             marker_green: { x: 128, y: 8, w: 20, h: 16 },
             crate_brown_with_base: { x: 152, y: 0, w: 64, h: 64 },
             player_front_frame_1: { x: 224, y: 8, w: 42, h: 50 },
+            crate_brown_outlined_with_base: { x: 288, y: 0, w: 64, h: 64 },
         },
     },
 };
