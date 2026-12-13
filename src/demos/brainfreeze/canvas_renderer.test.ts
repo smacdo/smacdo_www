@@ -62,14 +62,14 @@ describe("CanvasRenderer", () => {
     });
 
     it("updates the backing bitmap for the CSS size and device pixel ratio", () => {
-        const { canvas, renderer, widthAssignments, heightAssignments } = createHarness();
+        const { canvas, renderer } = createHarness(640, 360);
 
         renderer.resize(444, 654, 2);
 
         expect(canvas.width).toBe(888);
         expect(canvas.height).toBe(1308);
-        expect(widthAssignments).toHaveBeenCalledExactlyOnceWith(888);
-        expect(heightAssignments).toHaveBeenCalledExactlyOnceWith(1308);
+        expect(renderer.logicalWidth).toBe(640);
+        expect(renderer.logicalHeight).toBe(360);
     });
 
     it("does not reassign unchanged bitmap dimensions", () => {
@@ -104,7 +104,8 @@ describe("CanvasRenderer", () => {
 
         const result = renderer.beginFrame();
 
-        expect(result).toBe(context.context);
+        expect(result).toBe(renderer);
+        expect(result?.canvasContext_TEMP).toBe(context.context);
         expect(context.resetTransform).toHaveBeenCalledOnce();
         expect(context.clearRect).toHaveBeenCalledExactlyOnceWith(0, 0, 888, 1308);
         expect(context.setTransform).toHaveBeenCalledExactlyOnceWith(
@@ -127,22 +128,19 @@ describe("CanvasRenderer", () => {
     it("suspends rendering at zero CSS size and recovers after a later resize", () => {
         const { renderer, context } = createHarness();
         renderer.resize(512, 512, 1);
-        expect(renderer.beginFrame()).toBe(context.context);
-        context.resetTransform.mockClear();
-        context.clearRect.mockClear();
-        context.setTransform.mockClear();
+        expect(renderer.beginFrame()).toBe(renderer);
 
         renderer.resize(0, 512, 1);
 
         expect(renderer.beginFrame()).toBeNull();
-        expect(context.resetTransform).not.toHaveBeenCalled();
-        expect(context.clearRect).not.toHaveBeenCalled();
-        expect(context.setTransform).not.toHaveBeenCalled();
+        expect(context.resetTransform).toHaveBeenCalledOnce();
+        expect(context.clearRect).toHaveBeenCalledOnce();
+        expect(context.setTransform).toHaveBeenCalledOnce();
 
         renderer.resize(256, 512, 2);
 
-        expect(renderer.beginFrame()).toBe(context.context);
-        expect(context.clearRect).toHaveBeenCalledExactlyOnceWith(0, 0, 512, 1024);
-        expect(context.setTransform).toHaveBeenCalledExactlyOnceWith(1, 0, 0, 1, 0, 256);
+        expect(renderer.beginFrame()).toBe(renderer);
+        expect(context.clearRect).toHaveBeenLastCalledWith(0, 0, 512, 1024);
+        expect(context.setTransform).toHaveBeenLastCalledWith(1, 0, 0, 1, 0, 256);
     });
 });

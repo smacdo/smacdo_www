@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import { GameLoop } from "./game_loop.ts";
 import { Input } from "./input.ts";
+import type { FrameRenderer, ScreenRenderer } from "./renderer.ts";
 import type { Screen } from "./screen_manager.ts";
+import { createScreenRenderer } from "./screen_renderer.fixture.ts";
 import { sokobanAtlasFixture } from "./sokoban_atlas.fixture.ts";
 import { SokobanTitleScreen } from "./sokoban_title_screen.ts";
 import { SokobanGameScreen } from "./sokoban_game_screen.ts";
@@ -33,12 +35,6 @@ function createCanvasContext(): CanvasRenderingContext2D {
     } as unknown as CanvasRenderingContext2D;
 }
 
-function createRenderer(context: CanvasRenderingContext2D) {
-    return {
-        beginFrame: vi.fn().mockReturnValue(context),
-    };
-}
-
 function tap(...keys: string[]) {
     for (const key of keys) {
         window.dispatchEvent(new KeyboardEvent("keydown", { key }));
@@ -49,7 +45,8 @@ function tap(...keys: string[]) {
 describe("GameLoop", () => {
     let input: Input;
     let context: CanvasRenderingContext2D;
-    let renderer: ReturnType<typeof createRenderer>;
+    let screenRenderer: ScreenRenderer;
+    let beginFrame: Mock<FrameRenderer["beginFrame"]>;
     let screen: ReturnType<typeof createScreen>;
     let loop: GameLoop;
     let requestFrame: ReturnType<typeof vi.fn>;
@@ -67,9 +64,10 @@ describe("GameLoop", () => {
         };
 
         context = createCanvasContext();
-        renderer = createRenderer(context);
+        screenRenderer = createScreenRenderer(context);
+        beginFrame = vi.fn<FrameRenderer["beginFrame"]>().mockReturnValue(screenRenderer);
         screen = createScreen();
-        loop = new GameLoop(renderer, input, screen);
+        loop = new GameLoop({ beginFrame }, input, screen);
         loop.fixedTimestepSec = FIXED_DT;
         requestFrame = vi.fn().mockReturnValue(1);
         vi.stubGlobal("requestAnimationFrame", requestFrame);
@@ -93,8 +91,7 @@ describe("GameLoop", () => {
 
         requestFrame.mock.calls[0][0](1_000);
 
-        expect(screen.frameUpdate).toHaveBeenCalledExactlyOnceWith(0, input);
-        expect(screen.render).toHaveBeenCalledExactlyOnceWith(context, 0);
+        expect(screen.render).toHaveBeenCalledOnce();
         expect(requestFrame).toHaveBeenCalledTimes(2);
     });
 
@@ -106,13 +103,13 @@ describe("GameLoop", () => {
         expect(screen.frameUpdate).toHaveBeenCalledExactlyOnceWith(0, input);
         expect(publish).not.toHaveBeenCalled();
         expect(screen.fixedUpdate).not.toHaveBeenCalled();
-        expect(screen.render).toHaveBeenCalledExactlyOnceWith(context, 0);
+        expect(screen.render).toHaveBeenCalledExactlyOnceWith(screenRenderer, 0);
         expect(loop.debugMetrics.frameTimeMetric.sampleCount).toBe(0);
         expect(loop.debugMetrics.fixedUpdateStepCountMetric.averageValue).toBe(0);
     });
 
     it("defaults to 60 Hz simulation with a five-step catch-up budget", () => {
-        loop = new GameLoop(renderer, input, screen);
+        loop = new GameLoop({ beginFrame }, input, screen);
         loop.frame(0);
 
         loop.frame(1_000);
@@ -133,14 +130,14 @@ describe("GameLoop", () => {
         loop.frame((STEP_MS * 3) / 4);
 
         expect(screen.fixedUpdate).not.toHaveBeenCalled();
-        expect(screen.render).toHaveBeenLastCalledWith(context, 0.75);
+        expect(screen.render).toHaveBeenLastCalledWith(screenRenderer, 0.75);
 
         loop.frame(STEP_MS * 1.25);
 
         expect(screen.frameUpdate).toHaveBeenCalledTimes(4);
         expect(screen.fixedUpdate).toHaveBeenCalledExactlyOnceWith(FIXED_DT, input);
         expect(screen.render).toHaveBeenCalledTimes(4);
-        expect(screen.render).toHaveBeenLastCalledWith(context, 0.25);
+        expect(screen.render).toHaveBeenLastCalledWith(screenRenderer, 0.25);
         expect(requestFrame).toHaveBeenCalledTimes(4);
     });
 
@@ -156,17 +153,18 @@ describe("GameLoop", () => {
         for (const args of screen.fixedUpdate.mock.calls) {
             expect(args).toEqual([FIXED_DT, input]);
         }
-        expect(screen.render).toHaveBeenCalledExactlyOnceWith(context, 0.5);
+        expect(screen.render).toHaveBeenCalledExactlyOnceWith(screenRenderer, 0.5);
         expect(loop.debugMetrics.fixedUpdateStepTimeMetric.sampleCount).toBe(3);
         expect(loop.debugMetrics.fixedUpdateStepCountMetric.maxValue).toBe(3);
     });
 
-    it("publishes input before both consumers on each tick and renders the overlay last", () => {
+    it("publishes input before both consumers and draws the overlay after timing the game render", () => {
         const calls: string[] = [];
         loop.frame(0);
-        renderer.beginFrame.mockImplementation(() => {
+        const nextScreenRenderer = createScreenRenderer(context);
+        beginFrame.mockImplementation(() => {
             calls.push("begin-frame");
-            return context;
+            return nextScreenRenderer;
         });
         const publish = input.beginFixedUpdate.bind(input);
         vi.spyOn(input, "beginFixedUpdate").mockImplementation(() => {
@@ -186,7 +184,8 @@ describe("GameLoop", () => {
         screen.render.mockImplementation(() => {
             calls.push("render");
         });
-        vi.spyOn(loop.debugOverlay, "render").mockImplementation(() => {
+        const finishRender = vi.spyOn(loop.debugMetrics, "onGameRenderComplete");
+        const renderOverlay = vi.spyOn(loop.debugOverlay, "render").mockImplementation(() => {
             calls.push("overlay-render");
         });
 
@@ -204,19 +203,31 @@ describe("GameLoop", () => {
             "render",
             "overlay-render",
         ]);
+        expect(screen.render.mock.lastCall?.[0]).toBe(nextScreenRenderer);
+        expect(renderOverlay.mock.lastCall?.[0]).toBe(nextScreenRenderer);
+        expect(renderOverlay.mock.lastCall?.[1]).toBe(loop.debugMetrics);
+        expect(screen.render).toHaveBeenCalledBefore(finishRender);
+        expect(finishRender).toHaveBeenCalledBefore(renderOverlay);
     });
 
-    it("continues updating and scheduling frames while rendering is unavailable", () => {
-        renderer.beginFrame.mockReturnValue(null);
+    it("continues updating while drawing is unavailable and resumes when a renderer returns", () => {
+        beginFrame.mockReturnValueOnce(null).mockReturnValueOnce(null);
+        const renderOverlay = vi.spyOn(loop.debugOverlay, "render");
 
         loop.frame(0);
         loop.frame(STEP_MS * 1.5);
 
         expect(screen.frameUpdate).toHaveBeenCalledTimes(2);
         expect(screen.fixedUpdate).toHaveBeenCalledExactlyOnceWith(FIXED_DT, input);
-        expect(renderer.beginFrame).toHaveBeenCalledTimes(2);
         expect(screen.render).not.toHaveBeenCalled();
+        expect(renderOverlay).not.toHaveBeenCalled();
         expect(requestFrame).toHaveBeenCalledTimes(2);
+
+        loop.frame(STEP_MS * 2);
+
+        expect(screen.fixedUpdate).toHaveBeenCalledTimes(2);
+        expect(screen.render).toHaveBeenCalledExactlyOnceWith(screenRenderer, 0);
+        expect(renderOverlay).toHaveBeenCalledExactlyOnceWith(screenRenderer, loop.debugMetrics);
     });
 
     it("clamps variable updates and accumulation while retaining the raw frame interval", () => {
@@ -294,7 +305,7 @@ describe("GameLoop", () => {
         expect(screen.fixedUpdate).toHaveBeenCalledTimes(2);
         expect(receivedEnter).toEqual([false, false]);
         expect(screen.frameUpdate).not.toHaveBeenCalled();
-        expect(screen.render).toHaveBeenCalledExactlyOnceWith(context, 0.5);
+        expect(screen.render).toHaveBeenCalledExactlyOnceWith(screenRenderer, 0.5);
         expect(input.wasKeyPressed("Enter")).toBe(false);
     });
 

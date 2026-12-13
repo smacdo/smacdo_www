@@ -1,4 +1,5 @@
 import { FixedInput, HeldInput } from "./input.ts";
+import { ScreenRenderer } from "./renderer.ts";
 import { Screen } from "./screen_manager.ts";
 import { TextureAtlas } from "./texture_atlas.ts";
 
@@ -21,7 +22,8 @@ export class SokobanTitleScreen implements Screen {
         return null;
     }
 
-    render(canvasContext: CanvasRenderingContext2D, _alpha: number): void {
+    render(renderer: ScreenRenderer, _alpha: number): void {
+        const canvasContext = renderer.canvasContext_TEMP;
         canvasContext.font = "64px Arial";
         canvasContext.fillStyle = "#89DCEB";
         canvasContext.fillText("Brainfreeze", 80, 80);

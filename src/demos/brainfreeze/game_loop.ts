@@ -2,6 +2,7 @@ import { Input } from "./input.ts";
 import { Screen, ScreenManager } from "./screen_manager.ts";
 import { DebugMetrics } from "./debug_metrics.ts";
 import { DebugOverlay } from "./debug_overlay.ts";
+import { FrameRenderer } from "./renderer.ts";
 
 // TODO: rename private members to underscore to match convention. also mark as private!
 // TODO: Detect suspend/resume events and then consider resetting loop timer, eg:
@@ -106,30 +107,26 @@ export class GameLoop {
 
         // Render the game state.
         const alpha = this.frameAccumulatorSec / this.fixedTimestepSec;
-        let canvasContext;
+        let renderer;
 
         {
             this.debugMetrics.onGameRenderStart();
 
-            canvasContext = this.renderer.beginFrame();
+            renderer = this.renderer.beginFrame();
 
-            if (canvasContext != null) {
-                this.screenManager.render(canvasContext, alpha);
+            if (renderer != null) {
+                this.screenManager.render(renderer, alpha);
             }
 
             this.debugMetrics.onGameRenderComplete();
         }
 
         // Render the debug overlay.
-        if (canvasContext != null) {
-            this.debugOverlay.render(canvasContext, this.debugMetrics);
+        if (renderer != null) {
+            this.debugOverlay.render(renderer, this.debugMetrics);
         }
 
         // Post frame clean up. Clears per-frame input data, metrics etc.
         requestAnimationFrame((timestamp) => this.frame(timestamp));
     }
-}
-
-interface FrameRenderer {
-    beginFrame(): CanvasRenderingContext2D | null;
 }

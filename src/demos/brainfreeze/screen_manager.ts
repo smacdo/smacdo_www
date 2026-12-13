@@ -1,4 +1,5 @@
 import { FixedInput, HeldInput } from "./input.ts";
+import { ScreenRenderer } from "./renderer.ts";
 
 // TODO: Move this to shared code.
 export class ScreenManager {
@@ -28,8 +29,8 @@ export class ScreenManager {
         }
     }
 
-    render(canvasContext: CanvasRenderingContext2D, alpha: number) {
-        this._activeScreen.render(canvasContext, alpha);
+    render(renderer: ScreenRenderer, alpha: number) {
+        this._activeScreen.render(renderer, alpha);
     }
 }
 
@@ -61,5 +62,5 @@ export interface Screen {
     fixedUpdate(deltaTime: number, input: FixedInput): Screen | null;
 
     /** Render current game state. */
-    render(canvasContext: CanvasRenderingContext2D, alpha: number): void;
+    render(renderer: ScreenRenderer, alpha: number): void;
 }

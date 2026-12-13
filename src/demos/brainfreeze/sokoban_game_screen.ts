@@ -1,5 +1,6 @@
 import { FixedInput, HeldInput } from "./input.ts";
 import { LevelPack } from "./level_pack.ts";
+import { ScreenRenderer } from "./renderer.ts";
 import { Screen } from "./screen_manager.ts";
 import { TILE_WALL, SokobanGame } from "./sokoban_game.ts";
 import { TextureAtlas } from "./texture_atlas.ts";
@@ -69,7 +70,9 @@ export class SokobanGameScreen implements Screen {
         return null;
     }
 
-    render(canvasContext: CanvasRenderingContext2D, _alpha: number): void {
+    render(renderer: ScreenRenderer, _alpha: number): void {
+        const canvasContext = renderer.canvasContext_TEMP;
+
         // Grab tilemap regions TODO pick different suffix than sprite.
         const wallSprite = this._textureAtlas.definition.regions["wall_gray_brick"];
         const groundSprite = this._textureAtlas.definition.regions["floor_dark"];

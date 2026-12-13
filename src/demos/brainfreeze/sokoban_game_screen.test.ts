@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FixedInput } from "./input.ts";
 import type { Level } from "./level.ts";
 import { LevelPack } from "./level_pack.ts";
+import { createScreenRenderer } from "./screen_renderer.fixture.ts";
 import { sokobanAtlasFixture } from "./sokoban_atlas.fixture.ts";
 import { SokobanGame, TILE_WALL } from "./sokoban_game.ts";
 import { SokobanGameScreen } from "./sokoban_game_screen.ts";
@@ -122,7 +123,7 @@ describe("SokobanGameScreen.fixedUpdate", () => {
         screen.fixedUpdate(0, createInput("Enter"));
 
         const context = createCanvasContext();
-        screen.render(context, 0.5);
+        screen.render(createScreenRenderer(context), 0.5);
 
         expect(levelPack.currentLevel).toBe(secondLevel);
         expect(context.drawImage).toHaveBeenCalledWith(
@@ -168,7 +169,7 @@ describe("SokobanGameScreen.fixedUpdate", () => {
 
         screen.fixedUpdate(0, createInput("r"));
         const context = createCanvasContext();
-        screen.render(context, 0.5);
+        screen.render(createScreenRenderer(context), 0.5);
 
         expect(restart).toHaveBeenCalledOnce();
         expect(context.fillText).not.toHaveBeenCalled();
@@ -181,7 +182,7 @@ describe("SokobanGameScreen.fixedUpdate", () => {
 
         screen.fixedUpdate(0, createInput("z"));
         const context = createCanvasContext();
-        screen.render(context, 0.5);
+        screen.render(createScreenRenderer(context), 0.5);
 
         expect(undo).toHaveBeenCalledOnce();
         expect(context.fillText).not.toHaveBeenCalled();
@@ -232,7 +233,7 @@ describe("SokobanGameScreen.fixedUpdate", () => {
         const context = createCanvasContext();
 
         screen.fixedUpdate(1 / 60, createInput("d", "Enter"));
-        screen.render(context, 0.5);
+        screen.render(createScreenRenderer(context), 0.5);
 
         expect(pack.currentLevel).toBe(firstLevel);
         expect(context.fillText).toHaveBeenCalledWith("Level complete!", 80, 80);
@@ -260,7 +261,7 @@ describe("SokobanGameScreen.render", () => {
         const context = createCanvasContext();
         const { image } = sokobanAtlasFixture;
 
-        screen.render(context, 0.5);
+        screen.render(createScreenRenderer(context), 0.5);
 
         expect(context.drawImage).toHaveBeenCalledWith(image, 0, 0, 64, 64, 0, 0, 64, 64);
         expect(context.drawImage).toHaveBeenCalledWith(image, 64, 0, 64, 64, 64, 0, 64, 64);
@@ -272,7 +273,7 @@ describe("SokobanGameScreen.render", () => {
         const context = createCanvasContext();
         const { image } = sokobanAtlasFixture;
 
-        screen.render(context, 0.5);
+        screen.render(createScreenRenderer(context), 0.5);
 
         const drawsAfterTerrain = vi.mocked(context.drawImage).mock.calls.slice(level.tiles.length);
         expect(drawsAfterTerrain).toEqual(
@@ -289,7 +290,7 @@ describe("SokobanGameScreen.render", () => {
         const screen = createGameScreen(new LevelPack([createLevel()]));
         completeLevel(screen);
 
-        screen.render(context, 0.5);
+        screen.render(createScreenRenderer(context), 0.5);
 
         expect(context.fillText).toHaveBeenCalledOnce();
         expect(context.fillText).toHaveBeenCalledWith("YOU ARE WINNER", 50, 100);
@@ -300,7 +301,7 @@ describe("SokobanGameScreen.render", () => {
         const screen = createGameScreen(new LevelPack([createLevel(), createLevel(2)]));
         completeLevel(screen);
 
-        screen.render(context, 0.5);
+        screen.render(createScreenRenderer(context), 0.5);
 
         expect(context.fillText).toHaveBeenCalledTimes(2);
         expect(context.fillText).toHaveBeenNthCalledWith(1, "Level complete!", 80, 80);
@@ -316,7 +317,7 @@ describe("SokobanGameScreen.render", () => {
         const context = createCanvasContext();
         const screen = createGameScreen(new LevelPack([createLevel()]));
 
-        screen.render(context, 0.5);
+        screen.render(createScreenRenderer(context), 0.5);
 
         expect(context.fillText).not.toHaveBeenCalled();
     });

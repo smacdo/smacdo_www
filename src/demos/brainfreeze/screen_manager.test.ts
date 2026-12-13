@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { FixedInput, HeldInput } from "./input.ts";
 import { ScreenManager, type Screen } from "./screen_manager.ts";
+import { createScreenRenderer } from "./screen_renderer.fixture.ts";
 
 function createInput(): FixedInput {
     return {
@@ -63,18 +64,18 @@ describe("ScreenManager", () => {
         expect(initialScreen.fixedUpdate).toHaveBeenCalledOnce();
     });
 
-    it("renders the replacement with the context and interpolation fraction", () => {
-        const context = {} as CanvasRenderingContext2D;
+    it("renders the replacement with the renderer and interpolation fraction", () => {
+        const renderer = createScreenRenderer({} as CanvasRenderingContext2D);
         const initialScreen = createScreen();
         const nextScreen = createScreen();
         const manager = new ScreenManager(initialScreen);
 
         manager.replace(nextScreen);
-        manager.render(context, 0.375);
+        manager.render(renderer, 0.375);
 
         expect(manager.activeScreen).toBe(nextScreen);
         expect(initialScreen.render).not.toHaveBeenCalled();
-        expect(nextScreen.render).toHaveBeenCalledExactlyOnceWith(context, 0.375);
+        expect(nextScreen.render).toHaveBeenCalledExactlyOnceWith(renderer, 0.375);
         expect(nextScreen.fixedUpdate).not.toHaveBeenCalled();
     });
 });

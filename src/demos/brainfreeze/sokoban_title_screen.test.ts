@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { FixedInput } from "./input.ts";
 import { ScreenManager, type Screen } from "./screen_manager.ts";
+import { createScreenRenderer } from "./screen_renderer.fixture.ts";
 import { sokobanAtlasFixture } from "./sokoban_atlas.fixture.ts";
 import { SokobanTitleScreen } from "./sokoban_title_screen.ts";
 
@@ -23,21 +24,22 @@ describe("SokobanTitleScreen", () => {
         const titleScreen = new SokobanTitleScreen(gameScreen, sokobanAtlasFixture);
         const manager = new ScreenManager(titleScreen);
         const context = { fillText: vi.fn() } as unknown as CanvasRenderingContext2D;
+        const renderer = createScreenRenderer(context);
 
         manager.frameUpdate(0.008, createInput("Enter"));
         manager.fixedUpdate(1 / 60, createInput("w"));
-        manager.render(context, 0.5);
+        manager.render(renderer, 0.5);
 
         expect(manager.activeScreen).toBe(titleScreen);
         expect(context.fillText).toHaveBeenCalledWith("Brainfreeze", 80, 80);
         expect(gameScreen.render).not.toHaveBeenCalled();
 
         manager.fixedUpdate(1 / 60, createInput("Enter"));
-        manager.render(context, 0.25);
+        manager.render(renderer, 0.25);
 
         expect(manager.activeScreen).toBe(gameScreen);
         expect(gameScreen.fixedUpdate).not.toHaveBeenCalled();
-        expect(gameScreen.render).toHaveBeenCalledExactlyOnceWith(context, 0.25);
+        expect(gameScreen.render).toHaveBeenCalledExactlyOnceWith(renderer, 0.25);
     });
 
     it("does not start again from held Enter without a new press", () => {

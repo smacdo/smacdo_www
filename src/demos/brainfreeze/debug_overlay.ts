@@ -1,6 +1,7 @@
 import { not_null } from "../../lib/utils.ts";
 import { DebugMetrics } from "./debug_metrics.ts";
 import { FixedInput } from "./input.ts";
+import { ScreenRenderer } from "./renderer.ts";
 
 // TODO: Add "slow frame percentage", which re-uses TimeSampleAccumulator to track 1 or 0 depending
 //       on if a frame exceeded a threshold. Multiply by 100 to get percentage.
@@ -69,7 +70,9 @@ export class DebugOverlay {
         }
     }
 
-    render(canvasContext: CanvasRenderingContext2D, debugMetrics: DebugMetrics) {
+    render(renderer: ScreenRenderer, debugMetrics: DebugMetrics) {
+        const canvasContext = renderer.canvasContext_TEMP;
+
         // Do not render if the overlay is not visible.
         if (!this._showDebugOverlay) {
             return;

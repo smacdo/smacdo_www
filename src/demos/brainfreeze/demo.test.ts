@@ -59,13 +59,20 @@ function stubBrowser() {
     });
     vi.stubGlobal("matchMedia", matchMedia);
 
-    const context = {} as CanvasRenderingContext2D;
-    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context);
-    const requestFrame = vi.fn().mockReturnValue(1);
+    const context = {
+        resetTransform: vi.fn(),
+        clearRect: vi.fn(),
+        setTransform: vi.fn(),
+        fillText: vi.fn(),
+    };
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+        context as unknown as CanvasRenderingContext2D,
+    );
+    const requestFrame = vi.fn<typeof requestAnimationFrame>().mockReturnValue(1);
     vi.stubGlobal("requestAnimationFrame", requestFrame);
     vi.spyOn(console, "log").mockImplementation(() => {});
 
-    return { canvas, observe, resizeCallbacks, matchMedia, mediaQueryLists, requestFrame };
+    return { canvas, context, observe, resizeCallbacks, matchMedia, mediaQueryLists, requestFrame };
 }
 
 beforeEach(() => {
@@ -86,8 +93,12 @@ afterEach(() => {
 });
 
 describe("Brainfreeze demo bootstrap", () => {
-    it("schedules the first frame only after the atlas is ready", async () => {
-        const { requestFrame } = stubBrowser();
+    it("draws the title on the first frame after the atlas is ready", async () => {
+        const { canvas, context, requestFrame } = stubBrowser();
+        vi.spyOn(canvas, "getBoundingClientRect").mockReturnValue({
+            width: 512,
+            height: 512,
+        } as DOMRect);
         let finishLoading!: (atlas: TextureAtlas) => void;
         const pendingAtlas = new Promise<TextureAtlas>((resolve) => {
             finishLoading = resolve;
@@ -104,6 +115,13 @@ describe("Brainfreeze demo bootstrap", () => {
         await vi.waitFor(() => {
             expect(requestFrame).toHaveBeenCalledExactlyOnceWith(expect.any(Function));
         });
+
+        requestFrame.mock.calls[0][0](0);
+
+        expect(context.fillText.mock.calls.map(([text]) => text)).toEqual([
+            "Brainfreeze",
+            "Press enter to start",
+        ]);
     });
 
     it("reports atlas load failure without starting the game loop", async () => {
