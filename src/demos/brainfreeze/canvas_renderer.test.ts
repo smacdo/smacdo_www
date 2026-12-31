@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { CanvasRenderer } from "./canvas_renderer.ts";
+import { sokobanAtlasFixture } from "./sokoban_atlas.fixture.ts";
+import { Sprite } from "./texture_atlas.ts";
 
 type TextDrawingState = Pick<
     CanvasRenderingContext2D,
@@ -15,14 +17,16 @@ function createContext() {
     const resetTransform = vi.fn();
     const clearRect = vi.fn();
     const setTransform = vi.fn();
+    const drawImage = vi.fn();
     const context = {
         resetTransform,
         clearRect,
         setTransform,
+        drawImage,
         imageSmoothingEnabled: true,
     } as unknown as CanvasRenderingContext2D;
 
-    return { context, resetTransform, clearRect, setTransform };
+    return { context, resetTransform, clearRect, setTransform, drawImage };
 }
 
 function createHarness(logicalWidth = 512, logicalHeight = 512) {
@@ -60,6 +64,26 @@ function createHarness(logicalWidth = 512, logicalHeight = 512) {
 }
 
 describe("CanvasRenderer", () => {
+    it("draws the atlas crop at its native size in logical coordinates", () => {
+        const { renderer, context } = createHarness();
+        const sprite = Sprite.withAtlasRegionName(sokobanAtlasFixture, "player_front_frame_1");
+        renderer.resize(512, 512, 2);
+
+        renderer.beginFrame()?.drawSprite(sprite, 75, 71);
+
+        expect(context.drawImage).toHaveBeenCalledExactlyOnceWith(
+            sokobanAtlasFixture.image,
+            224,
+            8,
+            42,
+            50,
+            75,
+            71,
+            42,
+            50,
+        );
+    });
+
     it("draws a filled rectangle at the supplied coordinates using the requested color", () => {
         const fillRect = vi.fn(function (this: Pick<CanvasRenderingContext2D, "fillStyle">) {
             return this.fillStyle;

@@ -6,7 +6,10 @@ import { sokobanAtlasFixture } from "./sokoban_atlas.fixture.ts";
 import type { loadTextureAtlas, TextureAtlas } from "./texture_atlas.ts";
 
 const { loadAtlas } = vi.hoisted(() => ({ loadAtlas: vi.fn<typeof loadTextureAtlas>() }));
-vi.mock("./texture_atlas.ts", () => ({ loadTextureAtlas: loadAtlas }));
+vi.mock(import("./texture_atlas.ts"), async (importOriginal) => ({
+    ...(await importOriginal()),
+    loadTextureAtlas: loadAtlas,
+}));
 
 function createMediaQueryList(media: string) {
     return {

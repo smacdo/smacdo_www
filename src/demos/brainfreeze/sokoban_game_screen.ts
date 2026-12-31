@@ -3,7 +3,7 @@ import { LevelPack } from "./level_pack.ts";
 import { ScreenRenderer } from "./renderer.ts";
 import { Screen } from "./screen_manager.ts";
 import { TILE_WALL, SokobanGame } from "./sokoban_game.ts";
-import { TextureAtlas } from "./texture_atlas.ts";
+import { Sprite, TextureAtlas } from "./texture_atlas.ts";
 
 type GameModal = { kind: "level-complete" } | { kind: "pack-complete" };
 
@@ -11,13 +11,28 @@ export class SokobanGameScreen implements Screen {
     private _levelPack: LevelPack;
     private _game: SokobanGame;
     private _activeModal: GameModal | null;
-    private _textureAtlas: TextureAtlas;
+
+    private _wallSprite: Sprite;
+    private _groundSprite: Sprite;
+    private _goalSprite: Sprite;
+    private _boxNoGoalSprite: Sprite;
+    private _boxOnGoalSprite: Sprite;
+    private _playerSprite: Sprite;
 
     constructor(levelPack: LevelPack, textureAtlas: TextureAtlas) {
         this._levelPack = levelPack;
         this._game = new SokobanGame(this._levelPack.currentLevel);
         this._activeModal = null;
-        this._textureAtlas = textureAtlas;
+
+        this._wallSprite = Sprite.withAtlasRegionName(textureAtlas, "wall_gray_brick");
+        this._groundSprite = Sprite.withAtlasRegionName(textureAtlas, "floor_dark");
+        this._goalSprite = Sprite.withAtlasRegionName(textureAtlas, "marker_green");
+        this._boxNoGoalSprite = Sprite.withAtlasRegionName(textureAtlas, "crate_brown_with_base");
+        this._boxOnGoalSprite = Sprite.withAtlasRegionName(
+            textureAtlas,
+            "crate_brown_outlined_with_base",
+        );
+        this._playerSprite = Sprite.withAtlasRegionName(textureAtlas, "player_front_frame_1");
     }
 
     frameUpdate(_deltaTime: number, _input: HeldInput): void {}
@@ -71,56 +86,21 @@ export class SokobanGameScreen implements Screen {
     }
 
     render(renderer: ScreenRenderer, _alpha: number): void {
-        const canvasContext = renderer.canvasContext_TEMP;
-
-        // Grab tilemap regions TODO pick different suffix than sprite.
-        const wallSprite = this._textureAtlas.definition.regions["wall_gray_brick"];
-        const groundSprite = this._textureAtlas.definition.regions["floor_dark"];
-        const goalSprite = this._textureAtlas.definition.regions["marker_green"];
-        const boxNoGoalSprite = this._textureAtlas.definition.regions["crate_brown_with_base"];
-        const boxOnGoalSprite =
-            this._textureAtlas.definition.regions["crate_brown_outlined_with_base"];
-        const playerSprite = this._textureAtlas.definition.regions["player_front_frame_1"];
-
         // Tile map configuration.
         const tileWidth = 64;
         const tileHeight = 64;
 
-        const drawTileBorders = false;
-
-        if (drawTileBorders) {
-            canvasContext.strokeStyle = "black";
-            canvasContext.lineWidth = 2;
-        }
-
         // Draw the tile map.
+        // TODO: Consider using a dedicated tilemap rather than sprites sliced out of an atlas.
         const colCount = this._game.tiles.cols;
         const rowCount = this._game.tiles.rows;
 
         for (let y = 0; y < rowCount; y++) {
             for (let x = 0; x < colCount; x++) {
                 const tile = this._game.tiles.get(x, y);
-                const sprite = tile === TILE_WALL ? wallSprite : groundSprite;
+                const sprite = tile === TILE_WALL ? this._wallSprite : this._groundSprite;
 
-                canvasContext.drawImage(
-                    this._textureAtlas.image,
-                    sprite.x,
-                    sprite.y,
-                    sprite.w,
-                    sprite.h,
-                    x * tileWidth,
-                    y * tileHeight,
-                    tileWidth,
-                    tileHeight,
-                );
-            }
-        }
-
-        if (drawTileBorders) {
-            for (let y = 0; y < rowCount; y++) {
-                for (let x = 0; x < colCount; x++) {
-                    canvasContext.strokeRect(x * tileWidth, y * tileHeight, tileWidth, tileHeight);
-                }
+                renderer.drawSprite(sprite, x * tileWidth, y * tileHeight);
             }
         }
 
@@ -132,16 +112,10 @@ export class SokobanGameScreen implements Screen {
             const goalX = goals[i].x;
             const goalY = goals[i].y;
 
-            canvasContext.drawImage(
-                this._textureAtlas.image,
-                goalSprite.x,
-                goalSprite.y,
-                goalSprite.w,
-                goalSprite.h,
-                goalX * tileWidth + (tileWidth - goalSprite.w) / 2,
-                goalY * tileHeight + (tileHeight - goalSprite.h) / 2,
-                goalSprite.w,
-                goalSprite.h,
+            renderer.drawSprite(
+                this._goalSprite,
+                goalX * tileWidth + (tileWidth - this._goalSprite.region.w) / 2,
+                goalY * tileHeight + (tileHeight - this._goalSprite.region.h) / 2,
             );
         }
 
@@ -154,34 +128,22 @@ export class SokobanGameScreen implements Screen {
             const boxY = boxes[i].y;
             const isOnGoal = goals.findIndex((goal) => goal.x == boxX && goal.y == boxY) != -1;
 
-            const boxSprite = isOnGoal ? boxOnGoalSprite : boxNoGoalSprite;
+            const boxSprite = isOnGoal ? this._boxOnGoalSprite : this._boxNoGoalSprite;
 
-            canvasContext.drawImage(
-                this._textureAtlas.image,
-                boxSprite.x,
-                boxSprite.y,
-                boxSprite.w,
-                boxSprite.h,
-                boxX * tileWidth + (tileWidth - boxSprite.w) / 2,
-                boxY * tileHeight + (tileHeight - boxSprite.h) / 2,
-                boxSprite.w,
-                boxSprite.h,
+            renderer.drawSprite(
+                boxSprite,
+                boxX * tileWidth + (tileWidth - boxSprite.region.w) / 2,
+                boxY * tileHeight + (tileHeight - boxSprite.region.h) / 2,
             );
         }
 
         // Draw the player.
         const player = this._game.player;
 
-        canvasContext.drawImage(
-            this._textureAtlas.image,
-            playerSprite.x,
-            playerSprite.y,
-            playerSprite.w,
-            playerSprite.h,
-            player.x * tileWidth + (tileWidth - playerSprite.w) / 2,
-            player.y * tileHeight + (tileHeight - playerSprite.h) / 2,
-            playerSprite.w,
-            playerSprite.h,
+        renderer.drawSprite(
+            this._playerSprite,
+            player.x * tileWidth + (tileWidth - this._playerSprite.region.w) / 2,
+            player.y * tileHeight + (tileHeight - this._playerSprite.region.h) / 2,
         );
 
         // Check if there is a modal dialog to show to the user.

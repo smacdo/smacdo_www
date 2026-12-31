@@ -63,6 +63,10 @@ multi-backend interface before real sprite operations establish the boundary. Ga
 fitting, atlas definitions, render data, and text layout should not depend unnecessarily on a
 particular graphics API.
 
+Keep a possible Rust port of the rendering design in mind. Sprite draws should have a resolved
+source region and shared texture identity so the renderer can group compatible draws while
+preserving layering. Explore the resource representation when batching or a port needs it.
+
 Suggested learning sequence:
 
 1. Draw one textured quad with an orthographic transform and alpha blending.

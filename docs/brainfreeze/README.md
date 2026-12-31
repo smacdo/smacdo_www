@@ -21,6 +21,10 @@ contract supplies an interpolation fraction for future smooth animation.
 `SokobanGameScreen` owns gameplay input, rendering, level progression, and completion modals; and
 `sokoban_game.ts` owns browser-independent rules and the live state for one level at a time.
 
+The title and completion modals use `ScreenRenderer` text and rectangle operations. The board,
+goals, crates, and player use `ScreenRenderer.drawSprite` with static atlas sprites resolved when
+the gameplay screen is constructed. The debug overlay uses the temporary Canvas 2D context.
+
 The TypeScript conversion is complete. The level types and data, browser-independent rules,
 browser-facing entry point, loop/rendering, and input modules are all TypeScript.
 
@@ -90,6 +94,7 @@ All paths relative to `src/demos/brainfreeze/`:
 - `demo.ts`: entry point — finds the canvas the page template provides, sizes it, starts the game.
 - `canvas_layout.ts`: pure logical-to-CSS and backing-bitmap layout calculation.
 - `canvas_renderer.ts`: owns the Canvas 2D context, resize state, and per-frame logical transform.
+- `renderer.ts`: drawing API for screens and the frame setup contract for the game loop.
 - `game_loop.ts`: frame loop and coordination between input, updates, and rendering.
 - `screen_manager.ts`: active-screen ownership, replacement, update, and rendering delegation.
 - `sokoban_title_screen.ts`: title rendering and Enter transition to gameplay.

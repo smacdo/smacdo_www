@@ -58,10 +58,8 @@ and the browser console. No errors, warnings, visual problems, or input problems
 - [ ] During the UI next-pass after static sprites, replace the current hardcoded completion-modal
       layout as part of a broader title, boot, and modal cleanup. Prefer a small data-driven UI shape
       and evaluate whether a minimal layout helper is justified; this is not the final UI pass.
-      Browser verification on 2026-11-16 found the current `x=40`, `width=450` panel centered 9
-      logical pixels too far right (about 7 CSS pixels in portrait and 13 in landscape), while
-      `y=30` leaves it near the top. The issue is intentionally deferred rather than part of the
-      display-foundation checkpoint.
+      The current panel uses `x=40`, `width=432`, and `y=32`, centering it horizontally in the
+      512-pixel logical viewport. The layout is still hardcoded.
 - [x] Convert the demo to TypeScript progressively, one file at a time. Completed 2026-09-19;
       all Brainfreeze source modules are now TypeScript.
 

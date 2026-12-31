@@ -32,13 +32,11 @@ function createInput(...pressedKeys: string[]): FixedInput {
     };
 }
 
-function createCanvasContext(): CanvasRenderingContext2D {
+function atlasSprite(regionName: string) {
     return {
-        drawImage: vi.fn(),
-        strokeStyle: "",
-        lineWidth: 0,
-        strokeRect: vi.fn(),
-    } as unknown as CanvasRenderingContext2D;
+        atlas: sokobanAtlasFixture,
+        region: sokobanAtlasFixture.definition.regions[regionName],
+    };
 }
 
 function completeLevel(screen: SokobanGameScreen) {
@@ -118,21 +116,14 @@ describe("SokobanGameScreen.fixedUpdate", () => {
         completeLevel(screen);
         screen.fixedUpdate(0, createInput("Enter"));
 
-        const context = createCanvasContext();
-        const renderer = createScreenRenderer(context);
+        const renderer = createScreenRenderer();
         screen.render(renderer, 0.5);
 
         expect(levelPack.currentLevel).toBe(secondLevel);
-        expect(context.drawImage).toHaveBeenCalledWith(
-            sokobanAtlasFixture.image,
-            224,
-            8,
-            42,
-            50,
+        expect(renderer.drawSprite).toHaveBeenCalledWith(
+            atlasSprite("player_front_frame_1"),
             75,
             135,
-            42,
-            50,
         );
         expect(renderer.fillRect).not.toHaveBeenCalled();
         expect(renderer.drawText).not.toHaveBeenCalled();
@@ -166,7 +157,7 @@ describe("SokobanGameScreen.fixedUpdate", () => {
         completeLevel(screen);
 
         screen.fixedUpdate(0, createInput("r"));
-        const renderer = createScreenRenderer(createCanvasContext());
+        const renderer = createScreenRenderer();
         screen.render(renderer, 0.5);
 
         expect(restart).toHaveBeenCalledOnce();
@@ -180,7 +171,7 @@ describe("SokobanGameScreen.fixedUpdate", () => {
         completeLevel(screen);
 
         screen.fixedUpdate(0, createInput("z"));
-        const renderer = createScreenRenderer(createCanvasContext());
+        const renderer = createScreenRenderer();
         screen.render(renderer, 0.5);
 
         expect(undo).toHaveBeenCalledOnce();
@@ -230,7 +221,7 @@ describe("SokobanGameScreen.fixedUpdate", () => {
         const firstLevel = createLevel();
         const pack = new LevelPack([firstLevel, createLevel(2)]);
         const screen = createGameScreen(pack);
-        const renderer = createScreenRenderer(createCanvasContext());
+        const renderer = createScreenRenderer();
 
         screen.fixedUpdate(1 / 60, createInput("d", "Enter"));
         screen.render(renderer, 0.5);
@@ -254,53 +245,57 @@ describe("SokobanGameScreen.fixedUpdate", () => {
 });
 
 describe("SokobanGameScreen.render", () => {
-    it("draws wall and floor tiles with their atlas crops", () => {
+    it("draws the wall and floor sprites at their tile origins", () => {
         const level = createLevel();
         level.tiles.set(0, 0, TILE_WALL);
         const screen = createGameScreen(new LevelPack([level]));
-        const context = createCanvasContext();
-        const { image } = sokobanAtlasFixture;
+        const renderer = createScreenRenderer();
 
-        screen.render(createScreenRenderer(context), 0.5);
+        screen.render(renderer, 0.5);
 
-        expect(context.drawImage).toHaveBeenCalledWith(image, 0, 0, 64, 64, 0, 0, 64, 64);
-        expect(context.drawImage).toHaveBeenCalledWith(image, 64, 0, 64, 64, 64, 0, 64, 64);
+        expect(renderer.drawSprite).toHaveBeenCalledWith(atlasSprite("wall_gray_brick"), 0, 0);
+        expect(renderer.drawSprite).toHaveBeenCalledWith(atlasSprite("floor_dark"), 64, 0);
     });
 
     it("centers goal, crate, and player sprites over their board tiles", () => {
         const level = createLevel();
         const screen = createGameScreen(new LevelPack([level]));
-        const context = createCanvasContext();
-        const { image } = sokobanAtlasFixture;
+        const renderer = createScreenRenderer();
 
-        screen.render(createScreenRenderer(context), 0.5);
+        screen.render(renderer, 0.5);
 
-        const drawsAfterTerrain = vi.mocked(context.drawImage).mock.calls.slice(level.tiles.length);
+        const drawsAfterTerrain = renderer.drawSprite.mock.calls.slice(level.tiles.length);
         expect(drawsAfterTerrain).toEqual(
             expect.arrayContaining([
-                [image, 128, 8, 20, 16, 214, 88, 20, 16], // Goal at (3, 1)
-                [image, 152, 0, 64, 64, 128, 64, 64, 64], // Crate at (2, 1)
-                [image, 224, 8, 42, 50, 75, 71, 42, 50], // Player at (1, 1)
+                [atlasSprite("marker_green"), 214, 88],
+                [atlasSprite("crate_brown_with_base"), 128, 64],
+                [atlasSprite("player_front_frame_1"), 75, 71],
             ]),
         );
     });
 
     it("uses the outlined crate on a goal and restores the regular crate after undo", () => {
         const screen = createGameScreen(new LevelPack([createLevel()]));
-        const context = createCanvasContext();
-        const renderer = createScreenRenderer(context);
-        const { image } = sokobanAtlasFixture;
+        const renderer = createScreenRenderer();
         completeLevel(screen);
 
         screen.render(renderer, 0.5);
 
-        expect(context.drawImage).toHaveBeenCalledWith(image, 288, 0, 64, 64, 192, 64, 64, 64);
+        expect(renderer.drawSprite).toHaveBeenCalledWith(
+            atlasSprite("crate_brown_outlined_with_base"),
+            192,
+            64,
+        );
 
-        vi.mocked(context.drawImage).mockClear();
+        renderer.drawSprite.mockClear();
         screen.fixedUpdate(0, createInput("z"));
         screen.render(renderer, 0.5);
 
-        expect(context.drawImage).toHaveBeenCalledWith(image, 152, 0, 64, 64, 128, 64, 64, 64);
+        expect(renderer.drawSprite).toHaveBeenCalledWith(
+            atlasSprite("crate_brown_with_base"),
+            128,
+            64,
+        );
     });
 
     it.each([
@@ -315,8 +310,7 @@ describe("SokobanGameScreen.render", () => {
             messages: ["Level complete!", "Press enter for the next level"],
         },
     ])("draws the $stage completion panel over the solved board", ({ levels, messages }) => {
-        const context = createCanvasContext();
-        const renderer = createScreenRenderer(context);
+        const renderer = createScreenRenderer();
         const screen = createGameScreen(new LevelPack(levels));
         completeLevel(screen);
 
@@ -326,14 +320,12 @@ describe("SokobanGameScreen.render", () => {
         expect(renderer.drawText.mock.calls.map(([text]) => text)).toEqual(messages);
 
         const panelDraw = renderer.fillRect.mock.invocationCallOrder[0];
-        expect(panelDraw).toBeGreaterThan(
-            vi.mocked(context.drawImage).mock.invocationCallOrder.at(-1)!,
-        );
+        expect(panelDraw).toBeGreaterThan(renderer.drawSprite.mock.invocationCallOrder.at(-1)!);
         expect(panelDraw).toBeLessThan(renderer.drawText.mock.invocationCallOrder[0]);
     });
 
     it("does not draw the completion panel before the level is solved", () => {
-        const renderer = createScreenRenderer(createCanvasContext());
+        const renderer = createScreenRenderer();
         const screen = createGameScreen(new LevelPack([createLevel()]));
 
         screen.render(renderer, 0.5);

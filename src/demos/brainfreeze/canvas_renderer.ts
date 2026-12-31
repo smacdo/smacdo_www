@@ -1,5 +1,6 @@
 import { calculateCanvasLayout, CanvasLayout } from "./canvas_layout.ts";
 import { ScreenRenderer, FrameRenderer, TextOptions } from "./renderer.ts";
+import { Sprite } from "./texture_atlas.ts";
 
 /** Prepares frames and provides screen drawing through a single Canvas 2D context. */
 export class CanvasRenderer implements ScreenRenderer, FrameRenderer {
@@ -150,5 +151,20 @@ export class CanvasRenderer implements ScreenRenderer, FrameRenderer {
     fillRect(x: number, y: number, width: number, height: number, color: string): void {
         this._context.fillStyle = color;
         this._context.fillRect(x, y, width, height);
+    }
+
+    /** Draw a sprite. */
+    drawSprite(sprite: Sprite, x: number, y: number): void {
+        this._context.drawImage(
+            sprite.atlas.image,
+            sprite.region.x,
+            sprite.region.y,
+            sprite.region.w,
+            sprite.region.h,
+            x,
+            y,
+            sprite.region.w,
+            sprite.region.h,
+        );
     }
 }

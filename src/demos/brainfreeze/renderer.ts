@@ -1,3 +1,5 @@
+import { Sprite } from "./texture_atlas.ts";
+
 export type Anchor = "center" | "top-left";
 
 export interface TextOptions {
@@ -50,6 +52,9 @@ export interface ScreenRenderer {
 
     /** Draw a solid colored rectangle. */
     fillRect(x: number, y: number, width: number, height: number, color: string): void;
+
+    /** Draw a sprite. */
+    drawSprite(sprite: Sprite, x: number, y: number): void;
 
     // TODO: Remove after screens and overlays migrate to the ScreenRenderer drawing methods.
     get canvasContext_TEMP(): CanvasRenderingContext2D;

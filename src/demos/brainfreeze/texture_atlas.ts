@@ -1,5 +1,20 @@
 import { loadImage } from "./image_loader.ts";
 
+export class Sprite {
+    constructor(
+        public atlas: TextureAtlas,
+        public region: AtlasRegion,
+    ) {}
+
+    static withAtlasRegionName(atlas: TextureAtlas, regionName: string) {
+        if (!Object.hasOwn(atlas.definition.regions, regionName)) {
+            throw new Error(`texture atlas is missing region name "${regionName}"`);
+        }
+
+        return new Sprite(atlas, atlas.definition.regions[regionName]);
+    }
+}
+
 export class AtlasRegion {
     x: number;
     y: number;
