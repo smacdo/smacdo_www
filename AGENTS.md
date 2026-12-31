@@ -181,6 +181,12 @@ public/         Generated output — gitignored, do not edit
     - The default environment is node; files needing a DOM opt in with
       `// @vitest-environment jsdom`
     - Keep this pattern because a global jsdom environment makes the suite about 13x slower!
+- When writing or fixing tests, name the behavior and the regression the test should catch. Exercise
+  the normal entry point and assert an observable result at the boundary where it matters. Use
+  inputs that distinguish the intended behavior from a no-op, a default, or a hardcoded answer.
+  Keep fakes small and avoid mirroring production logic or asserting incidental call order or
+  layout values. For new regression coverage, verify that a small, deliberate break makes the
+  targeted test fail for the expected reason, then rerun it with the correct implementation.
 - Use `npm run dev` for development. It watches and rebuilds every bundle and runs `zola serve`,
   so editing a demo reloads the browser automatically, the same as editing a template or style.
   `npm run serve` runs Zola alone and does not rebuild JavaScript; prefer `npm run dev`.

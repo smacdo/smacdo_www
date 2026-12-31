@@ -1,5 +1,5 @@
 import { calculateCanvasLayout, CanvasLayout } from "./canvas_layout.ts";
-import { ScreenRenderer, FrameRenderer } from "./renderer.ts";
+import { ScreenRenderer, FrameRenderer, TextOptions } from "./renderer.ts";
 
 /** Prepares frames and provides screen drawing through a single Canvas 2D context. */
 export class CanvasRenderer implements ScreenRenderer, FrameRenderer {
@@ -115,5 +115,34 @@ export class CanvasRenderer implements ScreenRenderer, FrameRenderer {
         // Disable smooth interpolation when upscaling fractional pixel values.
         this._context.imageSmoothingEnabled = false;
         return this;
+    }
+
+    /** Draw text. */
+    drawText(text: string, x: number, y: number, options: TextOptions): void {
+        this._context.save(); // XXX(scott): remove when all text rendering is moved to this api.
+
+        const weight = options.fontWeight == "bold" ? "bold" : "";
+        this._context.font = `${weight} ${options.fontSize}px ${options.fontFamily}`;
+
+        switch (options.anchor) {
+            case "center": {
+                this._context.textAlign = "center";
+                this._context.textBaseline = "middle";
+                break;
+            }
+            case "top-left": {
+                this._context.textAlign = "left";
+                this._context.textBaseline = "top";
+                break;
+            }
+        }
+
+        if (options.color) {
+            this._context.fillStyle = `${options.color}`;
+        }
+
+        this._context.fillText(text, x, y);
+
+        this._context.restore(); // XXX(scott): remove when all text rendering is moved to this api.
     }
 }

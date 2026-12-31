@@ -1,3 +1,13 @@
+export type Anchor = "center" | "top-left";
+
+export interface TextOptions {
+    anchor: Anchor;
+    fontFamily: string;
+    fontSize: number;
+    fontWeight?: "normal" | "bold";
+    color: string;
+}
+
 /**
  * A drawing API for game screens and overlays.
  *
@@ -34,6 +44,9 @@ export interface ScreenRenderer {
 
     /** Get the logical height (game pixels, not physical pixels) of the render window. */
     get logicalHeight(): number;
+
+    /** Draw text. */
+    drawText(text: string, x: number, y: number, options: TextOptions): void;
 
     // TODO: Remove after screens and overlays migrate to the ScreenRenderer drawing methods.
     get canvasContext_TEMP(): CanvasRenderingContext2D;

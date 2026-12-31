@@ -23,15 +23,19 @@ describe("SokobanTitleScreen", () => {
         } satisfies Screen;
         const titleScreen = new SokobanTitleScreen(gameScreen, sokobanAtlasFixture);
         const manager = new ScreenManager(titleScreen);
-        const context = { fillText: vi.fn() } as unknown as CanvasRenderingContext2D;
-        const renderer = createScreenRenderer(context);
+        const renderer = createScreenRenderer({} as CanvasRenderingContext2D);
 
         manager.frameUpdate(0.008, createInput("Enter"));
         manager.fixedUpdate(1 / 60, createInput("w"));
         manager.render(renderer, 0.5);
 
         expect(manager.activeScreen).toBe(titleScreen);
-        expect(context.fillText).toHaveBeenCalledWith("Brainfreeze", 80, 80);
+        expect(renderer.drawText).toHaveBeenCalledWith(
+            "Brainfreeze",
+            expect.any(Number),
+            expect.any(Number),
+            expect.objectContaining({ anchor: "center", fontWeight: "bold" }),
+        );
         expect(gameScreen.render).not.toHaveBeenCalled();
 
         manager.fixedUpdate(1 / 60, createInput("Enter"));

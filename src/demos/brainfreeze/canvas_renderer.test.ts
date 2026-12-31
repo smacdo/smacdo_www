@@ -2,6 +2,15 @@ import { describe, expect, it, vi } from "vitest";
 
 import { CanvasRenderer } from "./canvas_renderer.ts";
 
+type TextDrawingState = Pick<
+    CanvasRenderingContext2D,
+    "font" | "fillStyle" | "textAlign" | "textBaseline"
+>;
+
+function readTextState({ font, fillStyle, textAlign, textBaseline }: TextDrawingState) {
+    return { font, fillStyle, textAlign, textBaseline };
+}
+
 function createContext() {
     const resetTransform = vi.fn();
     const clearRect = vi.fn();
@@ -51,6 +60,80 @@ function createHarness(logicalWidth = 512, logicalHeight = 512) {
 }
 
 describe("CanvasRenderer", () => {
+    it.each([
+        {
+            text: "Brainfreeze",
+            x: 256,
+            y: 150,
+            anchor: "center",
+            fontWeight: "bold",
+            fontSize: 56,
+            fontFamily: "Arial",
+            color: "#89dceb",
+            expectedFont: /^bold 56px Arial$/,
+            textAlign: "center",
+            textBaseline: "middle",
+        },
+        {
+            text: "Next level",
+            x: 125,
+            y: 85,
+            anchor: "top-left",
+            fontWeight: undefined,
+            fontSize: 24,
+            fontFamily: "sans-serif",
+            color: "#fab387",
+            expectedFont: /^(?:normal )?24px sans-serif$/,
+            textAlign: "left",
+            textBaseline: "top",
+        },
+    ] as const)("draws $anchor text and preserves the caller's drawing state", (example) => {
+        const initialState: TextDrawingState = {
+            font: "italic 18px serif",
+            fillStyle: "#000000",
+            textAlign: "right",
+            textBaseline: "alphabetic",
+        };
+        let savedState: TextDrawingState | undefined;
+        const draws: ({ text: string; x: number; y: number } & TextDrawingState)[] = [];
+        const context = {
+            ...initialState,
+            save() {
+                savedState = readTextState(this);
+            },
+            restore() {
+                Object.assign(this, savedState);
+                savedState = undefined;
+            },
+            fillText(text: string, x: number, y: number) {
+                draws.push({ text, x, y, ...readTextState(this), font: this.font.trim() });
+            },
+        };
+        const canvas = { getContext: () => context } as unknown as HTMLCanvasElement;
+        const renderer = new CanvasRenderer(canvas, 512, 512);
+
+        renderer.drawText(example.text, example.x, example.y, {
+            anchor: example.anchor,
+            fontFamily: example.fontFamily,
+            fontSize: example.fontSize,
+            fontWeight: example.fontWeight,
+            color: example.color,
+        });
+
+        expect(draws).toEqual([
+            {
+                text: example.text,
+                x: example.x,
+                y: example.y,
+                font: expect.stringMatching(example.expectedFont),
+                fillStyle: example.color,
+                textAlign: example.textAlign,
+                textBaseline: example.textBaseline,
+            },
+        ]);
+        expect(readTextState(context)).toEqual(initialState);
+    });
+
     it("rejects a canvas without a 2D rendering context", () => {
         const canvas = {
             getContext: vi.fn().mockReturnValue(null),

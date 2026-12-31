@@ -63,6 +63,8 @@ function stubBrowser() {
         resetTransform: vi.fn(),
         clearRect: vi.fn(),
         setTransform: vi.fn(),
+        save: vi.fn(),
+        restore: vi.fn(),
         fillText: vi.fn(),
     };
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(

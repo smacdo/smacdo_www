@@ -23,13 +23,19 @@ export class SokobanTitleScreen implements Screen {
     }
 
     render(renderer: ScreenRenderer, _alpha: number): void {
-        const canvasContext = renderer.canvasContext_TEMP;
-        canvasContext.font = "64px Arial";
-        canvasContext.fillStyle = "#89DCEB";
-        canvasContext.fillText("Brainfreeze", 80, 80);
+        renderer.drawText("Brainfreeze", 256, 150, {
+            anchor: "center",
+            fontFamily: "Arial",
+            fontSize: 56,
+            fontWeight: "bold",
+            color: "#89DCEB",
+        });
 
-        canvasContext.font = "18px Arial";
-        canvasContext.fillStyle = "#FAB387";
-        canvasContext.fillText("Press enter to start", 150, 300);
+        renderer.drawText("Press enter to start", 256, 345, {
+            anchor: "center",
+            fontFamily: "Arial",
+            fontSize: 24,
+            color: "#FAB387",
+        });
     }
 }
