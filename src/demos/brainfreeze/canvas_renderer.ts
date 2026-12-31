@@ -145,4 +145,10 @@ export class CanvasRenderer implements ScreenRenderer, FrameRenderer {
 
         this._context.restore(); // XXX(scott): remove when all text rendering is moved to this api.
     }
+
+    /** Draw a solid colored rectangle. */
+    fillRect(x: number, y: number, width: number, height: number, color: string): void {
+        this._context.fillStyle = color;
+        this._context.fillRect(x, y, width, height);
+    }
 }

@@ -35,13 +35,9 @@ function createInput(...pressedKeys: string[]): FixedInput {
 function createCanvasContext(): CanvasRenderingContext2D {
     return {
         drawImage: vi.fn(),
-        fillStyle: "",
         strokeStyle: "",
         lineWidth: 0,
-        font: "",
-        fillRect: vi.fn(),
         strokeRect: vi.fn(),
-        fillText: vi.fn(),
     } as unknown as CanvasRenderingContext2D;
 }
 
@@ -123,7 +119,8 @@ describe("SokobanGameScreen.fixedUpdate", () => {
         screen.fixedUpdate(0, createInput("Enter"));
 
         const context = createCanvasContext();
-        screen.render(createScreenRenderer(context), 0.5);
+        const renderer = createScreenRenderer(context);
+        screen.render(renderer, 0.5);
 
         expect(levelPack.currentLevel).toBe(secondLevel);
         expect(context.drawImage).toHaveBeenCalledWith(
@@ -137,7 +134,8 @@ describe("SokobanGameScreen.fixedUpdate", () => {
             42,
             50,
         );
-        expect(context.fillText).not.toHaveBeenCalled();
+        expect(renderer.fillRect).not.toHaveBeenCalled();
+        expect(renderer.drawText).not.toHaveBeenCalled();
     });
 
     it("does not advance past the final completed level", () => {
@@ -168,11 +166,12 @@ describe("SokobanGameScreen.fixedUpdate", () => {
         completeLevel(screen);
 
         screen.fixedUpdate(0, createInput("r"));
-        const context = createCanvasContext();
-        screen.render(createScreenRenderer(context), 0.5);
+        const renderer = createScreenRenderer(createCanvasContext());
+        screen.render(renderer, 0.5);
 
         expect(restart).toHaveBeenCalledOnce();
-        expect(context.fillText).not.toHaveBeenCalled();
+        expect(renderer.fillRect).not.toHaveBeenCalled();
+        expect(renderer.drawText).not.toHaveBeenCalled();
     });
 
     it("allows undo from the final completion modal and dismisses it", () => {
@@ -181,11 +180,12 @@ describe("SokobanGameScreen.fixedUpdate", () => {
         completeLevel(screen);
 
         screen.fixedUpdate(0, createInput("z"));
-        const context = createCanvasContext();
-        screen.render(createScreenRenderer(context), 0.5);
+        const renderer = createScreenRenderer(createCanvasContext());
+        screen.render(renderer, 0.5);
 
         expect(undo).toHaveBeenCalledOnce();
-        expect(context.fillText).not.toHaveBeenCalled();
+        expect(renderer.fillRect).not.toHaveBeenCalled();
+        expect(renderer.drawText).not.toHaveBeenCalled();
     });
 
     it("does not advance when restart and Enter are pressed together on a completion modal", () => {
@@ -230,13 +230,13 @@ describe("SokobanGameScreen.fixedUpdate", () => {
         const firstLevel = createLevel();
         const pack = new LevelPack([firstLevel, createLevel(2)]);
         const screen = createGameScreen(pack);
-        const context = createCanvasContext();
+        const renderer = createScreenRenderer(createCanvasContext());
 
         screen.fixedUpdate(1 / 60, createInput("d", "Enter"));
-        screen.render(createScreenRenderer(context), 0.5);
+        screen.render(renderer, 0.5);
 
         expect(pack.currentLevel).toBe(firstLevel);
-        expect(context.fillText).toHaveBeenCalledWith("Level complete!", 80, 80);
+        expect(renderer.fillRect).toHaveBeenCalledOnce();
     });
 
     it("accepts the completion modal even when a direction is pressed too", () => {
@@ -303,40 +303,42 @@ describe("SokobanGameScreen.render", () => {
         expect(context.drawImage).toHaveBeenCalledWith(image, 152, 0, 64, 64, 128, 64, 64, 64);
     });
 
-    it("draws the final completion message when the last level is solved", () => {
+    it.each([
+        {
+            stage: "final",
+            levels: [createLevel()],
+            messages: ["All puzzles solved!"],
+        },
+        {
+            stage: "non-final",
+            levels: [createLevel(), createLevel(2)],
+            messages: ["Level complete!", "Press enter for the next level"],
+        },
+    ])("draws the $stage completion panel over the solved board", ({ levels, messages }) => {
         const context = createCanvasContext();
-        const screen = createGameScreen(new LevelPack([createLevel()]));
+        const renderer = createScreenRenderer(context);
+        const screen = createGameScreen(new LevelPack(levels));
         completeLevel(screen);
 
-        screen.render(createScreenRenderer(context), 0.5);
+        screen.render(renderer, 0.5);
 
-        expect(context.fillText).toHaveBeenCalledOnce();
-        expect(context.fillText).toHaveBeenCalledWith("YOU ARE WINNER", 50, 100);
-    });
+        expect(renderer.fillRect).toHaveBeenCalledOnce();
+        expect(renderer.drawText.mock.calls.map(([text]) => text)).toEqual(messages);
 
-    it("draws the next-level prompt when a non-final level is solved", () => {
-        const context = createCanvasContext();
-        const screen = createGameScreen(new LevelPack([createLevel(), createLevel(2)]));
-        completeLevel(screen);
-
-        screen.render(createScreenRenderer(context), 0.5);
-
-        expect(context.fillText).toHaveBeenCalledTimes(2);
-        expect(context.fillText).toHaveBeenNthCalledWith(1, "Level complete!", 80, 80);
-        expect(context.fillText).toHaveBeenNthCalledWith(
-            2,
-            "Press enter to go to the next level",
-            100,
-            110,
+        const panelDraw = renderer.fillRect.mock.invocationCallOrder[0];
+        expect(panelDraw).toBeGreaterThan(
+            vi.mocked(context.drawImage).mock.invocationCallOrder.at(-1)!,
         );
+        expect(panelDraw).toBeLessThan(renderer.drawText.mock.invocationCallOrder[0]);
     });
 
-    it("does not draw a completion message before the level is solved", () => {
-        const context = createCanvasContext();
+    it("does not draw the completion panel before the level is solved", () => {
+        const renderer = createScreenRenderer(createCanvasContext());
         const screen = createGameScreen(new LevelPack([createLevel()]));
 
-        screen.render(createScreenRenderer(context), 0.5);
+        screen.render(renderer, 0.5);
 
-        expect(context.fillText).not.toHaveBeenCalled();
+        expect(renderer.fillRect).not.toHaveBeenCalled();
+        expect(renderer.drawText).not.toHaveBeenCalled();
     });
 });

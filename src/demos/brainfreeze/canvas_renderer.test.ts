@@ -60,6 +60,20 @@ function createHarness(logicalWidth = 512, logicalHeight = 512) {
 }
 
 describe("CanvasRenderer", () => {
+    it("draws a filled rectangle at the supplied coordinates using the requested color", () => {
+        const fillRect = vi.fn(function (this: Pick<CanvasRenderingContext2D, "fillStyle">) {
+            return this.fillStyle;
+        });
+        const context = { fillStyle: "#000000", fillRect };
+        const canvas = { getContext: () => context } as unknown as HTMLCanvasElement;
+        const renderer = new CanvasRenderer(canvas, 512, 512);
+
+        renderer.fillRect(19, 43, 200, 80, "#1E1E2E");
+
+        expect(fillRect).toHaveBeenCalledExactlyOnceWith(19, 43, 200, 80);
+        expect(fillRect).toHaveReturnedWith("#1E1E2E");
+    });
+
     it.each([
         {
             text: "Brainfreeze",

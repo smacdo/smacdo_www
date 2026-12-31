@@ -7,6 +7,7 @@ export function createScreenRenderer(context: CanvasRenderingContext2D) {
         logicalWidth: 512,
         logicalHeight: 512,
         drawText: vi.fn<ScreenRenderer["drawText"]>(),
+        fillRect: vi.fn<ScreenRenderer["fillRect"]>(),
         canvasContext_TEMP: context,
     } satisfies ScreenRenderer;
 }

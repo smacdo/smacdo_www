@@ -331,10 +331,11 @@ describe("GameLoop", () => {
         loop.frame(STEP_MS * 3.5);
 
         expect(move).toHaveBeenCalledExactlyOnceWith(1, 0);
-        expect(context.fillText).toHaveBeenCalledWith(
-            "YOU ARE WINNER",
+        expect(screenRenderer.drawText).toHaveBeenCalledWith(
+            "All puzzles solved!",
             expect.any(Number),
             expect.any(Number),
+            expect.objectContaining({ anchor: "center" }),
         );
     });
 

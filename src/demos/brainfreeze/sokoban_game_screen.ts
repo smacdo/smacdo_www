@@ -82,10 +82,6 @@ export class SokobanGameScreen implements Screen {
             this._textureAtlas.definition.regions["crate_brown_outlined_with_base"];
         const playerSprite = this._textureAtlas.definition.regions["player_front_frame_1"];
 
-        // Style configuration.
-        const MESSAGE_BG_COLOR = "yellow";
-        const MESSAGE_FG_COLOR = "black";
-
         // Tile map configuration.
         const tileWidth = 64;
         const tileHeight = 64;
@@ -190,28 +186,38 @@ export class SokobanGameScreen implements Screen {
 
         // Check if there is a modal dialog to show to the user.
         if (this._activeModal != null) {
-            canvasContext.fillStyle = MESSAGE_BG_COLOR;
-            canvasContext.fillRect(40, 30, 450, 100);
-
             switch (this._activeModal.kind) {
                 case "level-complete":
                     // The player has beaten the current level in the pack, but there are more levels.
-                    canvasContext.font = "48px Arial";
-                    canvasContext.fillStyle = MESSAGE_FG_COLOR;
-                    canvasContext.fillText("Level complete!", 80, 80);
-
-                    canvasContext.font = "18px Arial";
-                    canvasContext.fillStyle = MESSAGE_FG_COLOR;
-                    canvasContext.fillText("Press enter to go to the next level", 100, 110);
+                    this.drawDialog(renderer, "Level complete!", "Press enter for the next level");
                     break;
 
                 case "pack-complete":
                     // The player has beaten all of the levels in the pack!
-                    canvasContext.font = "bold 48px Arial";
-                    canvasContext.fillStyle = MESSAGE_FG_COLOR;
-                    canvasContext.fillText("YOU ARE WINNER", 50, 100);
+                    this.drawDialog(renderer, "All puzzles solved!");
                     break;
             }
+        }
+    }
+
+    drawDialog(renderer: ScreenRenderer, heading: string, message?: string) {
+        renderer.fillRect(40, 32, 432, 116, "#1E1E2E");
+
+        renderer.drawText(heading, 256, message ? 68 : 90, {
+            anchor: "center",
+            fontFamily: "Arial",
+            fontSize: 32,
+            fontWeight: "bold",
+            color: "#89DCEB",
+        });
+
+        if (message) {
+            renderer.drawText(message, 256, 111, {
+                anchor: "center",
+                fontFamily: "Arial",
+                fontSize: 22,
+                color: "#CDD6F4",
+            });
         }
     }
 }

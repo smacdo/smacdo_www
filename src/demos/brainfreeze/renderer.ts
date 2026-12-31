@@ -48,6 +48,9 @@ export interface ScreenRenderer {
     /** Draw text. */
     drawText(text: string, x: number, y: number, options: TextOptions): void;
 
+    /** Draw a solid colored rectangle. */
+    fillRect(x: number, y: number, width: number, height: number, color: string): void;
+
     // TODO: Remove after screens and overlays migrate to the ScreenRenderer drawing methods.
     get canvasContext_TEMP(): CanvasRenderingContext2D;
 }
